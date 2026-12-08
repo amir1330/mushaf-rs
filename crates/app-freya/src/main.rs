@@ -446,7 +446,17 @@ pub fn app() -> impl IntoElement {
     let mut root = rect()
         .width(Size::fill())
         .height(Size::fill())
-        .background(p.bg)
+        .background(if dark() {
+            Fill::LinearGradient(Box::new(
+                LinearGradient::new()
+                    .angle(90.0)
+                    .stop(((0x1B, 0x1D, 0x20), 0.0))
+                    .stop(((0x0D, 0x0E, 0x0F), 0.55))
+                    .stop(((0x08, 0x09, 0x0A), 1.0)),
+            ))
+        } else {
+            Fill::Color(p.bg.into())
+        })
         .on_sized({
             let mut win = win;
             move |e: Event<SizedEventData>| {
@@ -729,6 +739,7 @@ pub fn app() -> impl IntoElement {
         .maybe_child(toast_on().then(|| toast(&toast_text.read().clone(), ww, wh, p)));
 
     if let Some(a) = ayah.as_ref() {
+        let mut selected_close = selected;
         let card_w = (ww * 0.52).clamp(560.0, 760.0);
         let card_h = (wh * 0.66).clamp(360.0, wh - 160.0);
         root = root.child(
@@ -738,6 +749,7 @@ pub fn app() -> impl IntoElement {
                 .height(Size::px(wh))
                 .background(p.scrim)
                 .layer(Layer::Overlay)
+                .on_pointer_down(move |_| selected_close.set(None))
                 .child(
                     rect()
                         .position(Position::new_absolute().top((wh - card_h) / 2.0).left((ww - card_w) / 2.0))
@@ -1159,6 +1171,7 @@ fn panel(
         .background(p.surf)
         .border(Border::new().fill(p.bd2).width(1.0))
         .shadow((0.0, 26.0, 80.0, 0.0, (0, 0, 0, 170)))
+        .on_pointer_down(|e: Event<PointerEventData>| e.stop_propagation())
         .child(
             rect()
                 .width(Size::fill())
