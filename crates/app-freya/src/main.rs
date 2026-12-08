@@ -773,6 +773,7 @@ pub fn app() -> impl IntoElement {
                 .horizontal()
                 .width(Size::fill())
                 .height(Size::px(wh - TOPBAR_H))
+                .overflow(Overflow::Clip)
                 .child(
                     rect()
                         .width(Size::fill())
