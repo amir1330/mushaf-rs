@@ -2139,7 +2139,8 @@ struct Hv {
 
 impl Hv {
     fn on(&self, id: u64) -> bool {
-        *self.id.peek() == Some(id)
+        // read(), а не peek(): иначе подписки нет и hover не перерисовывается
+        *self.id.read() == Some(id)
     }
     fn enter(&self, id: u64) -> impl Fn(Event<PointerEventData>) + 'static {
         let state = self.id;
