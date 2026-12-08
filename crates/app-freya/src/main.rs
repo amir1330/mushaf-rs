@@ -509,8 +509,10 @@ pub fn app() -> impl IntoElement {
         let until = pager_until;
         let mut on = pager_on;
         let mut pr = pal_rev;
-        let rx = std::sync::Arc::clone(&pal_rx);
-        move || async move {
+        let rx_outer = std::sync::Arc::clone(&pal_rx);
+        move || {
+            let rx = std::sync::Arc::clone(&rx_outer);
+            async move {
             loop {
                 timer(Duration::from_millis(900)).await;
                 if *on.peek() && Instant::now() > *until.peek() {
@@ -524,6 +526,7 @@ pub fn app() -> impl IntoElement {
                     let mut on = toast_on;
                     on.set(false);
                 }
+            }
             }
         }
     });
