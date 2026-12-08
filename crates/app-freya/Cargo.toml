@@ -12,6 +12,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 skia-safe = { package = "freya-skia-safe", version = "0.104.0" }
 freya-clipboard = "0.5.4"
+notify = "6"
 
 [dev-dependencies]
 freya-testing = "0.5.4"

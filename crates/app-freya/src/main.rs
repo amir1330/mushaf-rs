@@ -360,7 +360,21 @@ pub fn app() -> impl IntoElement {
     let pal_idx = use_state(|| 0usize);
     let pager_until = use_state(|| Instant::now() + Duration::from_secs(2));
     let pal_rev = use_state(|| 0u64);
-    let pal_seen = use_state(palette_mtime);
+    // файловый watcher: событие, а не таймер
+    let pal_rx = use_hook(|| {
+        use std::sync::{Arc, Mutex};
+        use notify::Watcher;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut watcher = notify::recommended_watcher(move |_r: notify::Result<notify::Event>| {
+            let _ = tx.send(());
+        })
+        .expect("watcher");
+        let home = std::env::var("HOME").unwrap_or_default();
+        let dir = std::path::PathBuf::from(home).join(".local/state/dms");
+        let _ = watcher.watch(&dir, notify::RecursiveMode::NonRecursive);
+        Box::leak(Box::new(watcher));
+        Arc::new(Mutex::new(rx))
+    });
 
     let bookmarks = use_state::<Vec<(u8, u16)>>(|| {
         if let Ok(v) = std::env::var("QURAN_MARKS") {
@@ -495,16 +509,14 @@ pub fn app() -> impl IntoElement {
         let until = pager_until;
         let mut on = pager_on;
         let mut pr = pal_rev;
-        let mut seen = pal_seen;
+        let rx = std::sync::Arc::clone(&pal_rx);
         move || async move {
             loop {
                 timer(Duration::from_millis(900)).await;
                 if *on.peek() && Instant::now() > *until.peek() {
                     on.set(false);
                 }
-                let m = palette_mtime();
-                if m != *seen.peek() {
-                    seen.set(m);
+                if rx.lock().unwrap().try_recv().is_ok() {
                     let v = *pr.peek() + 1;
                     pr.set(v);
                 }
