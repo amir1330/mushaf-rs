@@ -67,7 +67,7 @@ impl Pal {
     };
 
     const LIGHT: Pal = Pal {
-        bg: (0xFA, 0xFA, 0xF9),
+        bg: (0xF1, 0xEB, 0xDA),
         surf: (0xFF, 0xFF, 0xFF),
         surf2: (0xF4, 0xF4, 0xF2),
         bd: (0xE4, 0xE4, 0xE1),
@@ -730,7 +730,7 @@ pub fn app() -> impl IntoElement {
 
     if let Some(a) = ayah.as_ref() {
         let card_w = (ww * 0.52).clamp(560.0, 760.0);
-        let card_h = (wh * 0.72).clamp(380.0, wh - 140.0);
+        let card_h = (wh * 0.66).clamp(360.0, wh - 160.0);
         root = root.child(
             rect()
                 .position(Position::new_absolute().top(0.0).left(0.0))
