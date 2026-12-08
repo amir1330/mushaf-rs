@@ -1578,7 +1578,7 @@ fn drawer_view(
     }
     let rows_rc = std::rc::Rc::new(rows);
     let rows_v = std::rc::Rc::clone(&rows_rc);
-    let list = VirtualScrollView::new(move |item, _| {
+    let list = VirtualScrollView::new_controlled(move |item, _| {
         let r = rows_v[item.index].clone();
         let rid = 100 + r.num as u64;
         let active = r.active;
@@ -1597,10 +1597,9 @@ fn drawer_view(
             }
             drawer.set(false);
         })
-    })
+    }, controller)
     .length(rows_rc.len())
-    .item_size(48.0)
-    .scroll_controller(controller);
+    .item_size(48.0);
 
     let mut drawer_state = drawer;
     let mut dark_state = dark;
