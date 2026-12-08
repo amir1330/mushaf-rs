@@ -522,6 +522,7 @@ pub fn app() -> impl IntoElement {
                 if rx.lock().unwrap().try_recv().is_ok() {
                     let v = *pr.peek() + 1;
                     pr.set(v);
+                    Platform::get().current_window().request_redraw();
                 }
                 if *toast_on.peek() && Instant::now() > *toast_until.peek() {
                     let mut on = toast_on;
@@ -1566,11 +1567,11 @@ fn drawer_view(
     let controller = use_scroll_controller(ScrollConfig::default);
     {
         let mut c = controller;
-        let did = use_hook(|| std::cell::Cell::new(false));
         let offset = (active_idx as f32 * 48.0) as i32;
-        use_side_effect(move || {
-            if !did.get() {
-                did.set(true);
+        use_future(move || {
+            let mut c = c;
+            async move {
+                timer(Duration::from_millis(60)).await;
                 c.scroll_to_y(offset);
             }
         });
