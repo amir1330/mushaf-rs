@@ -1013,68 +1013,34 @@ fn page_card(
         (0.0, 12.0, 44.0, 0.0, p.sh)
     };
 
+    let lum = (p.bg.0 as u32 * 30 + p.bg.1 as u32 * 59 + p.bg.2 as u32 * 11) / 100;
+    let dark_theme = lum < 128;
+    let halo_w = (w * 0.075).clamp(24.0, 40.0);
+    let halo = if dark_theme {
+        rect()
+            .width(Size::px(w))
+            .height(Size::px(h))
+            .background((241, 235, 218, 255))
+            .shadow((0.0, 0.0, halo_w * 2.0, 0.0, (241, 235, 218, 120)))
+            .into_element()
+    } else {
+        rect()
+            .width(Size::px(w))
+            .height(Size::px(h))
+            .background((0, 0, 0, 0))
+            .into_element()
+    };
+
     rect()
         .width(Size::px(w))
         .height(Size::px(h))
         .corner_radius(2.0)
         .shadow(shadow)
+        .child(halo)
         .child(picture)
         .child(overlay)
-        .child(edge_fade(p, w, h, fade_left, fade_right))
-        .into_element()
-}
 
-fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
-    // градиент из полос: гарантированно рисуется (в отличие от Fill::LinearGradient)
-    let t = (w.min(h) * 0.09).clamp(26.0, 96.0);
-    let steps = 26usize;
-    let d = t / steps as f32;
-    let mut root = rect()
-        .width(Size::px(w))
-        .height(Size::px(h))
-        .position(Position::new_absolute().top(0.0).left(0.0))
-        .layer(Layer::Relative(3));
-    for i in 0..steps {
-        let k = 1.0 - i as f32 / steps as f32;
-        // тёплое свечение бумаги, а не цвет фона (иначе его не видно)
-        let a = (46.0 * k.powf(1.6)) as u8;
-        let c = (241u8, 235u8, 218u8, a);
-        let off = i as f32 * d;
-        // всё рисуется СНАРУЖИ страницы, сама страница не перекрывается
-        root = root.child(
-            rect()
-                .position(Position::new_absolute().top(off - t).left(0.0))
-                .width(Size::px(w))
-                .height(Size::px(d + 1.0))
-                .background(c),
-        );
-        root = root.child(
-            rect()
-                .position(Position::new_absolute().bottom(off - t).left(0.0))
-                .width(Size::px(w))
-                .height(Size::px(d + 1.0))
-                .background(c),
-        );
-        if left {
-            root = root.child(
-                rect()
-                    .position(Position::new_absolute().top(0.0).left(off - t))
-                    .width(Size::px(d + 1.0))
-                    .height(Size::px(h))
-                    .background(c),
-            );
-        }
-        if right {
-            root = root.child(
-                rect()
-                    .position(Position::new_absolute().top(0.0).right(off - t))
-                    .width(Size::px(d + 1.0))
-                    .height(Size::px(h))
-                    .background(c),
-            );
-        }
-    }
-    root.into_element()
+        .into_element()
 }
 
 fn hit(segs: &[Segment], x: f64, y: f64) -> Option<(u8, u16)> {
