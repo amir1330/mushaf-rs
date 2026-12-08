@@ -253,7 +253,8 @@ pub fn app() -> impl IntoElement {
     let hv = Hv { id: hover_id };
     let pager_on = use_state(|| true);
 
-    let panel_key = selected();
+    // анимация только на открытие панели, а не на смену аята (иначе мигает)
+    let panel_key = selected().is_some();
     let panel_anim = use_animation_with_dependencies(&panel_key, |conf, _| {
         conf.on_creation(OnCreation::Run);
         conf.on_change(OnChange::Rerun);

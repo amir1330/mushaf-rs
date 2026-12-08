@@ -193,8 +193,10 @@ def build(page: int):
             if ai >= len(order):
                 break
             s, a = order[ai]
-            segs.append((s, a, int(cx - rw / 2) + 2, cursor, bi))
-            cursor = int(cx + rw / 2) - 2
+            left_edge = int(cx - rw / 2)
+            # медальон принадлежит ТОЛЬКО аяту, который им заканчивается
+            segs.append((s, a, left_edge, cursor, bi))
+            cursor = left_edge - 2
             ai += 1
         if ai < len(order) and cursor - left > 8:
             s, a = order[ai]
