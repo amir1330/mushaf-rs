@@ -1316,11 +1316,8 @@ fn drawer_view(
         let mut drawer = drawer;
         drawer_row(r, p, active, hv, rid, move |row: Row| {
             page.set(row.page);
-            if let Some(s) = row.surah {
-                selected.set(Some((s, row.sub_ayah)));
-            } else {
-                selected.set(None);
-            }
+            // выбор суры/джуза только листает страницу, панель аята не открывает
+            selected.set(None);
             drawer.set(false);
         })
     })
