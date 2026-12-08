@@ -192,6 +192,9 @@ pub fn app() -> impl IntoElement {
         c
     });
     let cache_rev = use_state(|| 0u64);
+    let pic_cache = use_hook(|| {
+        RefCell::new(std::collections::HashMap::<u16, (f32, f32, Element)>::new())
+    });
     let shown = use_hook(|| RefCell::new(None::<(u16, pages::Sheet)>));
 
     let selected = use_state::<Option<(u8, u16)>>(|| {
@@ -640,6 +643,7 @@ pub fn app() -> impl IntoElement {
                         .overflow(Overflow::Clip)
                         .spacing(gap)
                         .children(pages.iter().map(|pg| {
+                            let _ = pg;
                             let page_data = db.page(*pg).ok().flatten();
                             let handle = cache.get(*pg).or_else(|| {
                                 if *pg == cur {
@@ -648,6 +652,33 @@ pub fn app() -> impl IntoElement {
                                     None
                                 }
                             });
+                            let picture = {
+                                let mut c = pic_cache.borrow_mut();
+                                let hit = c.get(pg).filter(|(w0, h0, _)| {
+                                    (*w0 - pw).abs() < 0.5 && (*h0 - ph).abs() < 0.5
+                                });
+                                match hit {
+                                    Some((_, _, el)) => el.clone(),
+                                    None => {
+                                        let el = match handle {
+                                            Some(img) => image(img)
+                                                .aspect_ratio(AspectRatio::None)
+                                                .image_cover(ImageCover::Fill)
+                                                .sampling_mode(SamplingMode::Mitchell)
+                                                .width(Size::px(pw))
+                                                .height(Size::px(ph))
+                                                .into_element(),
+                                            None => rect()
+                                                .width(Size::px(pw))
+                                                .height(Size::px(ph))
+                                                .background((241, 235, 218))
+                                                .into_element(),
+                                        };
+                                        c.insert(*pg, (pw, ph, el.clone()));
+                                        el
+                                    }
+                                }
+                            };
                             page_card(
                                 page_data.as_ref(),
                                 pw,
@@ -659,7 +690,7 @@ pub fn app() -> impl IntoElement {
                                 page,
                                 selected,
                                 hover,
-                                handle,
+                                picture,
                             )
                         })),
                 ),
@@ -741,7 +772,7 @@ fn page_card(
     mut page: State<u16>,
     mut selected: State<Option<(u8, u16)>>,
     mut hover: State<Option<(u8, u16)>>,
-    handle: Option<ImageHandle>,
+    picture: Element,
 ) -> Element {
     let Some(data) = data else {
         return rect().into_element();
@@ -799,22 +830,6 @@ fn page_card(
             selected.set(Some((s, a)));
             hover.set(Some((s, a)));
         });
-
-    let picture = match handle {
-        Some(img) => image(img)
-            .key(("page-img", data.page))
-            .aspect_ratio(AspectRatio::None)
-            .image_cover(ImageCover::Fill)
-            .sampling_mode(SamplingMode::Mitchell)
-            .width(Size::px(w))
-            .height(Size::px(h))
-            .into_element(),
-        None => rect()
-            .width(Size::px(w))
-            .height(Size::px(h))
-            .background((241, 235, 218))
-            .into_element(),
-    };
 
     rect()
         .width(Size::px(w))
