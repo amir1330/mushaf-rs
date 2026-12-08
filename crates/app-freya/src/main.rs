@@ -195,6 +195,13 @@ pub fn app() -> impl IntoElement {
     let pic_cache = use_hook(|| {
         RefCell::new(std::collections::HashMap::<u16, (f32, f32, Element)>::new())
     });
+    // кэш готовой карточки страницы: переключение вкладок не должно её пересобирать
+    let card_cache = use_hook(|| {
+        RefCell::new(std::collections::HashMap::<
+            u16,
+            ((u16, Option<(u8, u16)>, Option<(u8, u16)>, u32, u32), Element),
+        >::new())
+    });
     let shown = use_hook(|| RefCell::new(None::<(u16, pages::Sheet)>));
 
     let selected = use_state::<Option<(u8, u16)>>(|| {
@@ -679,19 +686,37 @@ pub fn app() -> impl IntoElement {
                                     }
                                 }
                             };
-                            page_card(
-                                page_data.as_ref(),
-                                pw,
-                                ph,
+                            let key = (
+                                *pg,
                                 sel,
                                 hover(),
-                                p,
-                                Rc::clone(&db),
-                                page,
-                                selected,
-                                hover,
-                                picture,
-                            )
+                                pw.to_bits(),
+                                ph.to_bits(),
+                            );
+                            let mut cc = card_cache.borrow_mut();
+                            match cc.get(pg) {
+                                Some((k, el)) if *k == key => el.clone(),
+                                _ => {
+                                    let el = page_card(
+                                        page_data.as_ref(),
+                                        pw,
+                                        ph,
+                                        sel,
+                                        hover(),
+                                        p,
+                                        Rc::clone(&db),
+                                        page,
+                                        selected,
+                                        hover,
+                                        picture,
+                                    );
+                                    if cc.len() > 4 {
+                                        cc.clear();
+                                    }
+                                    cc.insert(*pg, (key, el.clone()));
+                                    el
+                                }
+                            }
                         })),
                 ),
         )
