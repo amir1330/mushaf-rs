@@ -270,7 +270,8 @@ pub fn app() -> impl IntoElement {
         conf.on_change(OnChange::Rerun);
         AnimNum::new(0.0, 1.0).time(190).ease(Ease::Out)
     });
-    let panel_v = panel_anim.read().value();
+    let panel_v = 1.0f32;
+    let _ = &panel_anim;
 
     let modal_key = (palette(), settings());
     let modal_anim = use_animation_with_dependencies(&modal_key, |conf, _| {
@@ -708,6 +709,7 @@ pub fn app() -> impl IntoElement {
                                         page,
                                         selected,
                                         hover,
+                                        drawer,
                                         picture,
                                     );
                                     if cc.len() > 4 {
@@ -797,6 +799,7 @@ fn page_card(
     mut page: State<u16>,
     mut selected: State<Option<(u8, u16)>>,
     mut hover: State<Option<(u8, u16)>>,
+    mut drawer: State<bool>,
     picture: Element,
 ) -> Element {
     let Some(data) = data else {
@@ -845,6 +848,7 @@ fn page_card(
             let loc = e.element_location();
             let Some((s, a)) = hit(&segs4, loc.x / w as f64, loc.y / h as f64) else {
                 selected.set(None);
+                drawer.set(false);
                 return;
             };
             if let Ok(Some(pg)) = db.page_of_ayah(s, a) {
