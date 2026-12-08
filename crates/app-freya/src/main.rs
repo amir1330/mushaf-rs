@@ -214,17 +214,8 @@ fn palette_mtime() -> u64 {
 }
 
 fn system_palette() -> Option<Pal> {
-    static CACHE: std::sync::Mutex<(u64, Option<Pal>)> = std::sync::Mutex::new((0, None));
-    let mtime = palette_mtime();
-    if let Ok(mut g) = CACHE.lock() {
-        if g.0 == mtime {
-            return g.1;
-        }
-        let p = read_system_palette();
-        *g = (mtime, p);
-        return p;
-    }
-    None
+    // без кэша: читаем самый свежий файл при каждой отрисовке
+    read_system_palette()
 }
 
 fn read_system_palette() -> Option<Pal> {
