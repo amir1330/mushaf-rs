@@ -254,7 +254,15 @@ fn read_system_palette() -> Option<Pal> {
             let bg = pick(c, &["background", "surface", "base"]);
             let tx = pick(c, &["on_background", "on_surface", "text", "foreground"]);
             let acc = pick(c, &["primary", "accent", "blue"]);
-            let (Some(bg), Some(tx), Some(acc)) = (bg, tx, acc) else { continue };
+            let (Some(bg), Some(tx), Some(acc)) = (bg, tx, acc) else {
+                if std::env::var_os("QURAN_TRACE").is_some() {
+                    eprintln!("[palette] {path}: нет background/on_background/primary");
+                }
+                continue;
+            };
+            if std::env::var_os("QURAN_TRACE").is_some() {
+                eprintln!("[palette] {path} mode={mode} bg={bg:?} acc={acc:?}");
+            }
             let surf = pick(c, &["surface_container", "surface", "surface1"]).unwrap_or(bg);
             let surf2 =
                 pick(c, &["surface_container_high", "surface_container_highest", "surface2"])
@@ -392,7 +400,7 @@ pub fn app() -> impl IntoElement {
     });
     let modal_v = modal_anim.read().value();
 
-    let p = if dark() { Pal::DARK } else { Pal::LIGHT };
+    let p = system_palette().unwrap_or(if dark() { Pal::DARK } else { Pal::LIGHT });
     let total = db.total_pages;
 
     let (ww, wh) = win();
@@ -1499,7 +1507,7 @@ fn drawer_view(
     hv: Hv,
     wh: f32,
 ) -> Element {
-    let p = if *dark.peek() { Pal::DARK } else { Pal::LIGHT };
+    let p = system_palette().unwrap_or(if *dark.peek() { Pal::DARK } else { Pal::LIGHT });
     let q = filter.read().to_lowercase();
     let cur_page = *page.peek();
     let rows: Vec<Row> = match *tab.peek() {
