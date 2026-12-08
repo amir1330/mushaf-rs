@@ -1036,8 +1036,9 @@ fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
         .layer(Layer::Relative(3));
     for i in 0..steps {
         let k = 1.0 - i as f32 / steps as f32;
-        let a = (255.0 * k.powf(1.7)) as u8;
-        let c = (p.bg.0, p.bg.1, p.bg.2, a);
+        // тёплое свечение бумаги, а не цвет фона (иначе его не видно)
+        let a = (46.0 * k.powf(1.6)) as u8;
+        let c = (241u8, 235u8, 218u8, a);
         let off = i as f32 * d;
         // всё рисуется СНАРУЖИ страницы, сама страница не перекрывается
         root = root.child(
