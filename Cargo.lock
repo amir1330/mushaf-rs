@@ -4743,6 +4743,7 @@ dependencies = [
  "quran-server",
  "serde",
  "serde_json",
+ "zbus",
 ]
 
 [[package]]

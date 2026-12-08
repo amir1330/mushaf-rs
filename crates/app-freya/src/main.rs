@@ -364,8 +364,9 @@ pub fn app() -> impl IntoElement {
         use std::sync::{Arc, Mutex};
         use notify::Watcher;
         let (tx, rx) = std::sync::mpsc::channel();
+        let tx_file = tx.clone();
         let mut watcher = notify::recommended_watcher(move |_r: notify::Result<notify::Event>| {
-            let _ = tx.send(());
+            let _ = tx_file.send(());
         })
         .expect("watcher");
         let home = std::env::var("HOME").unwrap_or_default();
@@ -373,6 +374,28 @@ pub fn app() -> impl IntoElement {
             let dir = std::path::PathBuf::from(&home).join(sub);
             let _ = watcher.watch(&dir, notify::RecursiveMode::NonRecursive);
         }
+        // org.freedesktop.portal.Settings: смена color-scheme приходит системным сигналом
+        let tx_portal = tx.clone();
+        std::thread::Builder::new()
+            .name("theme-portal".into())
+            .spawn(move || {
+                let Ok(conn) = zbus::blocking::Connection::session() else { return };
+                let portal = zbus::blocking::Proxy::new(
+                    &conn,
+                    "org.freedesktop.portal.Desktop",
+                    "/org/freedesktop/portal/desktop",
+                    "org.freedesktop.portal.Settings",
+                );
+                let portal = match portal {
+                    Ok(p) => p,
+                    Err(_) => return,
+                };
+                let Ok(mut sig) = portal.receive_signal("SettingChanged") else { return };
+                while let Some(_) = sig.next() {
+                    let _ = tx_portal.send(());
+                }
+            })
+            .ok();
         Box::leak(Box::new(watcher));
         Arc::new(Mutex::new(rx))
     });
@@ -1568,10 +1591,10 @@ fn drawer_view(
     {
         let mut c = controller;
         let offset = (active_idx as f32 * 48.0) as i32;
-        use_future(move || {
-            let mut c = c;
-            async move {
-                timer(Duration::from_millis(60)).await;
+        let did = use_hook(|| std::cell::Cell::new(false));
+        use_side_effect(move || {
+            if !did.get() {
+                did.set(true);
                 c.scroll_to_y(offset);
             }
         });
