@@ -373,7 +373,7 @@ pub fn app() -> impl IntoElement {
         let mut on = pager_on;
         move || async move {
             loop {
-                timer(Duration::from_millis(150)).await;
+                timer(Duration::from_millis(900)).await;
                 if *on.peek() && Instant::now() > *until.peek() {
                     on.set(false);
                 }
