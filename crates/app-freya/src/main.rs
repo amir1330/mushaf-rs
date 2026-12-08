@@ -802,6 +802,7 @@ fn page_card(
 
     let picture = match handle {
         Some(img) => image(img)
+            .key(("page-img", data.page))
             .aspect_ratio(AspectRatio::None)
             .image_cover(ImageCover::Fill)
             .sampling_mode(SamplingMode::Mitchell)
@@ -1255,12 +1256,7 @@ fn drawer_view(
                     s,
                     a
                 ),
-                sub: db
-                    .ayah(*s, *a)
-                    .ok()
-                    .flatten()
-                    .map(|x| x.translation.chars().take(64).collect::<String>())
-                    .unwrap_or_default(),
+                sub: String::new(),
                 page: db.page_of_ayah(*s, *a).ok().flatten().unwrap_or(1),
                 surah: Some(*s),
                 sub_ayah: *a,
