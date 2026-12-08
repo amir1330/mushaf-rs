@@ -359,6 +359,8 @@ pub fn app() -> impl IntoElement {
     let settings = use_state(|| false);
     let pal_idx = use_state(|| 0usize);
     let pager_until = use_state(|| Instant::now() + Duration::from_secs(2));
+    let pal_rev = use_state(|| 0u64);
+    let pal_seen = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(palette_mtime())));
 
     let bookmarks = use_state::<Vec<(u8, u16)>>(|| {
         if let Ok(v) = std::env::var("QURAN_MARKS") {
@@ -400,6 +402,7 @@ pub fn app() -> impl IntoElement {
     });
     let modal_v = modal_anim.read().value();
 
+    let _pal = *pal_rev.read();
     let p = system_palette().unwrap_or(if dark() { Pal::DARK } else { Pal::LIGHT });
     let total = db.total_pages;
 
@@ -491,11 +494,19 @@ pub fn app() -> impl IntoElement {
     use_future({
         let until = pager_until;
         let mut on = pager_on;
+        let mut pr = pal_rev;
+        let seen = std::rc::Rc::clone(&pal_seen);
         move || async move {
             loop {
                 timer(Duration::from_millis(900)).await;
                 if *on.peek() && Instant::now() > *until.peek() {
                     on.set(false);
+                }
+                let m = palette_mtime();
+                if m != seen.get() {
+                    seen.set(m);
+                    let v = *pr.peek() + 1;
+                    pr.set(v);
                 }
                 if *toast_on.peek() && Instant::now() > *toast_until.peek() {
                     let mut on = toast_on;
