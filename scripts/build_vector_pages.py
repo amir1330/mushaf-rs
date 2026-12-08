@@ -127,7 +127,23 @@ def line_bands(text: np.ndarray, box) -> list[tuple[int, int]]:
             hi += 1
         lo = max(lo, int(p - pitch * 0.55))
         hi = min(hi, int(p + pitch * 0.50))
-        bands.append((y0 + lo, y0 + hi))
+        # слишком высокая полоса = слипшиеся строки: режем по шагу
+        hgt = hi - lo
+        if hgt > pitch * 1.35:
+            parts = max(1, round(hgt / pitch))
+            step = hgt / parts
+            for k in range(parts):
+                bands.append((y0 + int(lo + k * step), y0 + int(lo + (k + 1) * step)))
+        else:
+            bands.append((y0 + lo, y0 + hi))
+    # выравниваем высоту полос: одинаковая толщина, центр сохраняем
+    if bands:
+        med = float(np.median([b - a for a, b in bands]))
+        out = []
+        for a, b in bands:
+            c = (a + b) / 2
+            out.append((int(c - med / 2), int(c + med / 2)))
+        bands = out
     return bands
 
 
@@ -184,8 +200,9 @@ def build(page: int):
     for bi in range(len(bands)):
         left, right = line_x(bi)
         # басмала: короткая центрированная строка без медальона — не аят
-        centered = (right < panel_r - panel_w * 0.10) and (left > box[0] + panel_w * 0.10)
-        if centered and not per_line.get(bi):
+        narrow = (right - left) < panel_w * 0.62
+        centered = (right < panel_r - panel_w * 0.08) and (left > box[0] + panel_w * 0.08)
+        if narrow and centered and not per_line.get(bi):
             continue
         items = sorted(per_line.get(bi, []), key=lambda r: -r[0])  # справа налево
         cursor = right

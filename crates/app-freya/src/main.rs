@@ -227,7 +227,7 @@ pub fn app() -> impl IntoElement {
             String::new()
         }
     });
-    let settings = use_state(|| std::env::var("QURAN_UI").as_deref() == Ok("settings"));
+    let settings = use_state(|| false);
     let pal_idx = use_state(|| 0usize);
     let pager_until = use_state(|| Instant::now() + Duration::from_secs(2));
 
@@ -714,9 +714,6 @@ pub fn app() -> impl IntoElement {
         root = root.child(palette_view(
             query, &db, p, page, selected, palette, &surahs, pal_idx, ww, wh, modal_v, hv,
         ));
-    }
-    if settings() {
-        root = root.child(settings_view(p, dark, settings, ww, wh, modal_v, hv));
     }
 
     root
@@ -1386,9 +1383,7 @@ fn drawer_view(
                             1,
                             move |_| dark_state.toggle(),
                         ))
-                        .child(icon_button("sliders", p, 17.0, hv, 2, move |_| {
-                            settings_state.set(true)
-                        })),
+,
                 ),
         )
         .into_element()
