@@ -174,6 +174,93 @@ fn app_icon() -> Option<freya::winit::window::Icon> {
     Icon::from_rgba(px, w as u32, h as u32).ok()
 }
 
+
+// ---------------------------------------------------------------- system palette
+
+fn hex_c(v: &serde_json::Value) -> Option<C> {
+    let s = v.as_str()?;
+    let s = s.trim_start_matches('#');
+    if s.len() < 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+    Some((r, g, b))
+}
+
+fn pick(v: &serde_json::Value, keys: &[&str]) -> Option<C> {
+    for k in keys {
+        if let Some(c) = v.get(*k).and_then(hex_c) {
+            return Some(c);
+        }
+        if let Some(c) = v.get("colors").and_then(|c| c.get(*k)).and_then(hex_c) {
+            return Some(c);
+        }
+    }
+    None
+}
+
+/// Палитра из DMS Shell / Quickshell, если она есть. Иначе — своя тема.
+fn system_palette() -> Option<Pal> {
+    static CACHE: std::sync::OnceLock<Option<Pal>> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| {
+        let home = std::env::var("HOME").ok()?;
+        let candidates = [
+            format!("{home}/.local/state/dms/dms-colors.json"),
+            format!("{home}/.cache/dms/dms-colors.json"),
+            format!("{home}/.config/DankMaterialShell/colors.json"),
+            format!("{home}/.config/quickshell/colors.json"),
+            format!("{home}/.cache/wal/colors.json"),
+        ];
+        for path in candidates {
+            let Ok(txt) = std::fs::read_to_string(&path) else { continue };
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { continue };
+            // DMS: { mode, colors: { dark: {...}, light: {...} } }
+            let mode = v
+                .get("mode")
+                .and_then(|m| m.as_str())
+                .unwrap_or("dark")
+                .to_string();
+            let c = v
+                .get("colors")
+                .and_then(|c| c.get(&mode))
+                .or_else(|| v.get("colors"))
+                .unwrap_or(&v);
+            let bg = pick(c, &["background", "surface", "base"]);
+            let tx = pick(c, &["on_background", "on_surface", "text", "foreground"]);
+            let acc = pick(c, &["primary", "accent", "blue"]);
+            let (Some(bg), Some(tx), Some(acc)) = (bg, tx, acc) else { continue };
+            let surf = pick(c, &["surface_container", "surface", "surface1"]).unwrap_or(bg);
+            let surf2 =
+                pick(c, &["surface_container_high", "surface_container_highest", "surface2"])
+                    .unwrap_or(surf);
+            let bd = pick(c, &["outline_variant", "outline", "border"]).unwrap_or(bg);
+            let bd2 = pick(c, &["outline", "outline_variant"]).unwrap_or(bd);
+            let mu = pick(c, &["on_surface_variant", "secondary"]).unwrap_or(tx);
+            let lum = (bg.0 as u32 * 30 + bg.1 as u32 * 59 + bg.2 as u32 * 11) / 100;
+            let dark = lum < 128;
+            return Some(Pal {
+                bg,
+                surf,
+                surf2,
+                bd,
+                bd2,
+                tx,
+                mu,
+                mu2: bd2,
+                ico: mu,
+                acc,
+                acc_a: (acc.0, acc.1, acc.2, if dark { 54 } else { 46 }),
+                hov: if dark { (255, 255, 255, 12) } else { (0, 0, 0, 8) },
+                sh: (0, 0, 0, if dark { 120 } else { 45 }),
+                scrim: (0, 0, 0, if dark { 150 } else { 90 }),
+            });
+        }
+        None
+    })
+}
+
 // ---------------------------------------------------------------- state
 
 pub fn app() -> impl IntoElement {
@@ -1301,6 +1388,7 @@ enum Tab {
 
 #[derive(Clone)]
 struct Row {
+    mark: bool,
     active: bool,
     num: u16,
     title: String,
@@ -1338,6 +1426,7 @@ fn drawer_view(
                     || s.id.to_string() == q
             })
             .map(|s| Row {
+                mark: false,
                 active: cur_page >= s.page_start && cur_page <= s.page_end,
                 num: s.id as u16,
                 title: s.name_ru.clone(),
@@ -1361,6 +1450,7 @@ fn drawer_view(
             .iter()
             .enumerate()
             .map(|(i, (s, a))| Row {
+                mark: true,
                 active: false,
                 num: (i + 1) as u16,
                 title: format!(
@@ -1398,8 +1488,14 @@ fn drawer_view(
         let mut drawer = drawer;
         drawer_row(r, p, active, hv, rid, move |row: Row| {
             page.set(row.page);
-            // выбор суры/джуза только листает страницу, панель аята не открывает
-            selected.set(None);
+            if row.mark {
+                // избранное: открыть и страницу, и модалку аята
+                if let Some(s) = row.surah {
+                    selected.set(Some((s, row.sub_ayah)));
+                }
+            } else {
+                selected.set(None);
+            }
             drawer.set(false);
         })
     })
@@ -1454,7 +1550,7 @@ fn drawer_view(
                         .child(seg("Суры", Tab::Surahs, tab, p, hv))
                         .child(seg("Джузы", Tab::Juz, tab, p, hv))
                         .child(seg("Хизбы", Tab::Hizb, tab, p, hv))
-                        .child(seg("Метки", Tab::Marks, tab, p, hv)),
+                        .child(seg("Избранное", Tab::Marks, tab, p, hv)),
                 ),
         )
         .child(
@@ -1507,6 +1603,7 @@ fn drawer_view(
 
 fn div_row(d: &Division, kind: &str, cur_page: u16) -> Row {
     Row {
+        mark: false,
         active: d.page == cur_page,
         num: d.number,
         title: format!("{kind} {}", d.number),
@@ -1522,6 +1619,7 @@ where
     T: FnMut(Row) + 'static,
 {
     let r2 = Row {
+        mark: r.mark,
         active: r.active,
         num: r.num,
         title: r.title.clone(),
@@ -1583,6 +1681,7 @@ where
                 .font_size(11.0)
                 .text_align(TextAlign::Right)
                 .width(Size::px(28.0))
+                .margin(Gaps::new(0.0, 8.0, 0.0, 0.0))
                 .color(p.mu2)
                 .text(r.page.to_string()),
         )
