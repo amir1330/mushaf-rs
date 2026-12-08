@@ -57,4 +57,4 @@ command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "$HOME/.
 echo
 echo "готово:"
 echo "  запуск из терминала: mushaf"
-echo "  в лаунчере: ищи «Mushaf» / «Сухуф»"
+echo "  в лаунчере: ищи «Mushaf»"
