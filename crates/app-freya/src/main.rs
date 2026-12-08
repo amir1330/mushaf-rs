@@ -750,23 +750,18 @@ pub fn app() -> impl IntoElement {
     }
 
     if drawer() {
-        root = root.child(drawer_view(
-            &surahs,
-            &divisions,
-            &bookmarks.read().clone(),
-            db.as_ref(),
-            tab,
-            filter,
-            p,
+        root = root.child(DrawerProps {
+            surahs: Shared(Rc::clone(&surahs)),
+            divisions: Shared(Rc::clone(&divisions)),
+            db: Shared(Rc::clone(&db)),
+            bookmarks,
             page,
             selected,
             drawer,
             dark,
-            settings,
             hv,
-            ww,
-            wh,
-        ));
+            wh: wh.to_bits(),
+        });
     }
     if palette() {
         root = root.child(palette_view(
@@ -1216,6 +1211,49 @@ fn panel(
 
 // ---------------------------------------------------------------- drawer
 
+#[derive(Clone)]
+struct Shared<T>(Rc<T>);
+impl<T> PartialEq for Shared<T> {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+#[derive(PartialEq)]
+struct DrawerProps {
+    surahs: Shared<Vec<Surah>>,
+    divisions: Shared<Divisions>,
+    db: Shared<Db>,
+    bookmarks: State<Vec<(u8, u16)>>,
+    page: State<u16>,
+    selected: State<Option<(u8, u16)>>,
+    drawer: State<bool>,
+    dark: State<bool>,
+    hv: Hv,
+    wh: u32,
+}
+
+impl Component for DrawerProps {
+    fn render(&self) -> impl IntoElement {
+        let tab = use_state(|| Tab::Surahs);
+        let filter = use_state(String::new);
+        drawer_view(
+            &self.surahs.0,
+            &self.divisions.0,
+            &self.bookmarks.read().clone(),
+            &self.db.0,
+            tab,
+            filter,
+            self.page,
+            self.selected,
+            self.drawer,
+            self.dark,
+            self.hv,
+            f32::from_bits(self.wh),
+        )
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Surahs,
@@ -1243,16 +1281,14 @@ fn drawer_view(
     db: &Db,
     tab: State<Tab>,
     filter: State<String>,
-    p: Pal,
     page: State<u16>,
     selected: State<Option<(u8, u16)>>,
     drawer: State<bool>,
     dark: State<bool>,
-    settings: State<bool>,
     hv: Hv,
-    _ww: f32,
     wh: f32,
 ) -> Element {
+    let p = if *dark.peek() { Pal::DARK } else { Pal::LIGHT };
     let q = filter.read().to_lowercase();
     let cur_page = *page.peek();
     let rows: Vec<Row> = match *tab.peek() {
@@ -1330,7 +1366,6 @@ fn drawer_view(
 
     let mut drawer_state = drawer;
     let mut dark_state = dark;
-    let mut settings_state = settings;
 
     rect()
         .position(Position::new_absolute().top(TOPBAR_H).left(0.0))
@@ -2058,7 +2093,7 @@ fn caption(s: &str, p: Pal) -> Element {
         .into_element()
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Hv {
     id: State<Option<u64>>,
 }
