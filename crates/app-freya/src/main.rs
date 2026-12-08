@@ -498,8 +498,9 @@ pub fn app() -> impl IntoElement {
                             pal_idx.set(0);
                             return;
                         }
-                        Code::Backslash => {
+                        Code::Backslash | Code::KeyB => {
                             drawer.toggle();
+                            selected.set(None);
                             return;
                         }
                         Code::Comma => {
@@ -635,6 +636,7 @@ pub fn app() -> impl IntoElement {
             p,
             hv,
             drawer,
+            selected,
         ))
         .child(
             rect()
@@ -727,25 +729,33 @@ pub fn app() -> impl IntoElement {
         .maybe_child(toast_on().then(|| toast(&toast_text.read().clone(), ww, wh, p)));
 
     if let Some(a) = ayah.as_ref() {
+        let card_w = (ww * 0.52).clamp(560.0, 760.0);
+        let card_h = (wh * 0.80).clamp(400.0, wh - 120.0);
         root = root.child(
             rect()
-                .position(Position::new_absolute().top(TOPBAR_H).right(0.0))
-                .width(Size::px(PANEL_W))
-                .height(Size::px(wh - TOPBAR_H))
-                .shadow((-16.0, 0.0, 48.0, 0.0, p.sh))
+                .position(Position::new_absolute().top(0.0).left(0.0))
+                .width(Size::px(ww))
+                .height(Size::px(wh))
+                .background(p.scrim)
                 .layer(Layer::Overlay)
-                .child(panel(
-                    a,
-                    &surah_title,
-                    p,
-                    selected,
-                    panel_v,
-                    hv,
-                    bookmarks,
-                    toast_text,
-                    toast_on,
-                    toast_until,
-                )),
+                .child(
+                    rect()
+                        .position(Position::new_absolute().top((wh - card_h) / 2.0).left((ww - card_w) / 2.0))
+                        .width(Size::px(card_w))
+                        .height(Size::px(card_h))
+                        .child(panel(
+                            a,
+                            &surah_title,
+                            p,
+                            selected,
+                            panel_v,
+                            hv,
+                            bookmarks,
+                            toast_text,
+                            toast_on,
+                            toast_until,
+                        )),
+                ),
         );
     }
 
@@ -940,6 +950,7 @@ fn top_bar(
     p: Pal,
     hv: Hv,
     mut drawer: State<bool>,
+    mut selected: State<Option<(u8, u16)>>,
 ) -> Element {
     rect()
         .width(Size::px(w))
@@ -960,7 +971,10 @@ fn top_bar(
                 .horizontal()
                 .cross_align(Alignment::Center)
                 .spacing(6.0)
-                .child(icon_button("list", p, 17.0, hv, 70, move |_| drawer.toggle()))
+                .child(icon_button("list", p, 17.0, hv, 70, move |_| {
+                    drawer.toggle();
+                    selected.set(None);
+                }))
                 .child(
                     rect()
                         .horizontal()
@@ -1138,17 +1152,13 @@ fn panel(
         .into_element();
 
     rect()
-        .width(Size::px(PANEL_W))
+        .width(Size::fill())
         .height(Size::fill())
         .opacity(opacity)
-        .offset_x((1.0 - opacity) * 16.0)
+        .corner_radius(14.0)
         .background(p.surf)
-        .border(Border::new().fill(p.bd).width(BorderWidth {
-            top: 1.0,
-            right: 0.0,
-            bottom: 0.0,
-            left: 1.0,
-        }))
+        .border(Border::new().fill(p.bd2).width(1.0))
+        .shadow((0.0, 26.0, 80.0, 0.0, (0, 0, 0, 170)))
         .child(
             rect()
                 .width(Size::fill())
