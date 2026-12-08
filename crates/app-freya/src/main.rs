@@ -851,7 +851,11 @@ fn page_card(
                     page.set(pg);
                 }
             }
-            selected.set(Some((s, a)));
+            if *selected.peek() == Some((s, a)) {
+                selected.set(None);
+            } else {
+                selected.set(Some((s, a)));
+            }
             hover.set(Some((s, a)));
         });
 
@@ -1344,6 +1348,11 @@ fn drawer_view(
             .collect(),
     };
 
+    // список начинается с текущей суры/джуза, а не с Фатихи
+    let mut rows = rows;
+    if let Some(pos) = rows.iter().position(|r| r.active) {
+        rows.rotate_left(pos);
+    }
     // виртуализованный список: строятся только видимые строки
     let rows_rc = std::rc::Rc::new(rows);
     let rows_v = std::rc::Rc::clone(&rows_rc);
@@ -1548,7 +1557,7 @@ where
 }
 
 fn seg(label_text: &'static str, which: Tab, tab: State<Tab>, p: Pal, hv: Hv) -> Element {
-    let active = *tab.peek() == which;
+    let active = *tab.read() == which;
     let mut tab = tab;
     let id = 200 + which as u64;
     rect()
