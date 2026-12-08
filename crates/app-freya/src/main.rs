@@ -202,9 +202,33 @@ fn pick(v: &serde_json::Value, keys: &[&str]) -> Option<C> {
 }
 
 /// Палитра из DMS Shell / Quickshell, если она есть. Иначе — своя тема.
+fn palette_mtime() -> u64 {
+    let home = std::env::var("HOME").unwrap_or_default();
+    let p = format!("{home}/.local/state/dms/dms-colors.json");
+    std::fs::metadata(&p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
 fn system_palette() -> Option<Pal> {
-    static CACHE: std::sync::OnceLock<Option<Pal>> = std::sync::OnceLock::new();
-    *CACHE.get_or_init(|| {
+    static CACHE: std::sync::Mutex<(u64, Option<Pal>)> = std::sync::Mutex::new((0, None));
+    let mtime = palette_mtime();
+    if let Ok(mut g) = CACHE.lock() {
+        if g.0 == mtime {
+            return g.1;
+        }
+        let p = read_system_palette();
+        *g = (mtime, p);
+        return p;
+    }
+    None
+}
+
+fn read_system_palette() -> Option<Pal> {
+    {
         let home = std::env::var("HOME").ok()?;
         let candidates = [
             format!("{home}/.local/state/dms/dms-colors.json"),
@@ -258,7 +282,7 @@ fn system_palette() -> Option<Pal> {
             });
         }
         None
-    })
+    }
 }
 
 // ---------------------------------------------------------------- state
@@ -982,6 +1006,52 @@ fn page_card(
         .shadow(shadow)
         .child(picture)
         .child(overlay)
+        .child(edge_fade(p, w, h))
+        .into_element()
+}
+
+fn edge_fade(p: Pal, w: f32, h: f32) -> Element {
+    let t = (w.min(h) * 0.05).clamp(18.0, 46.0);
+    let c0 = (p.bg.0, p.bg.1, p.bg.2, 255);
+    let c1 = (p.bg.0, p.bg.1, p.bg.2, 0);
+    let grad = |angle: f32| {
+        Fill::LinearGradient(Box::new(
+            LinearGradient::new().angle(angle).stop((c0, 0.0)).stop((c1, 1.0)),
+        ))
+    };
+    rect()
+        .width(Size::px(w))
+        .height(Size::px(h))
+        .position(Position::new_absolute().top(0.0).left(0.0))
+        .layer(Layer::Relative(3))
+        .child(
+            rect()
+                .position(Position::new_absolute().top(0.0).left(0.0))
+                .width(Size::px(w))
+                .height(Size::px(t))
+                .background(grad(90.0)),
+        )
+        .child(
+            rect()
+                .position(Position::new_absolute().bottom(0.0).left(0.0))
+                .width(Size::px(w))
+                .height(Size::px(t))
+                .background(grad(270.0)),
+        )
+        .child(
+            rect()
+                .position(Position::new_absolute().top(0.0).left(0.0))
+                .width(Size::px(t))
+                .height(Size::px(h))
+                .background(grad(0.0)),
+        )
+        .child(
+            rect()
+                .position(Position::new_absolute().top(0.0).right(0.0))
+                .width(Size::px(t))
+                .height(Size::px(h))
+                .background(grad(180.0)),
+        )
         .into_element()
 }
 
