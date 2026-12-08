@@ -730,7 +730,7 @@ pub fn app() -> impl IntoElement {
 
     if let Some(a) = ayah.as_ref() {
         let card_w = (ww * 0.52).clamp(560.0, 760.0);
-        let card_h = (wh * 0.80).clamp(400.0, wh - 120.0);
+        let card_h = (wh * 0.72).clamp(380.0, wh - 140.0);
         root = root.child(
             rect()
                 .position(Position::new_absolute().top(0.0).left(0.0))
@@ -1140,7 +1140,7 @@ fn panel(
                 .text(a.text.clone()),
         )
         .child(rule(p))
-        .child(caption("Перевод", p))
+        .child(caption("Смысловой перевод", p))
         .child(block(a.translation.clone(), 17.0, 1.62, p.tx))
         .maybe_child(a.tafsir.as_ref().map(|t| {
             rect()
