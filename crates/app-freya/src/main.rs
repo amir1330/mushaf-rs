@@ -1018,13 +1018,17 @@ fn page_card(
     let halo_w = (w * 0.075).clamp(24.0, 40.0);
     let halo = if dark_theme {
         rect()
+            .position(Position::new_absolute().top(0.0).left(0.0))
+            .layer(Layer::Relative(-1))
             .width(Size::px(w))
             .height(Size::px(h))
-            .background((241, 235, 218, 255))
-            .shadow((0.0, 0.0, halo_w * 2.0, 0.0, (241, 235, 218, 120)))
+            .background((250, 249, 246, 255))
+            .shadow((0.0, 0.0, halo_w * 2.0, 0.0, (250, 249, 246, 120)))
             .into_element()
     } else {
         rect()
+            .position(Position::new_absolute().top(0.0).left(0.0))
+            .layer(Layer::Relative(-1))
             .width(Size::px(w))
             .height(Size::px(h))
             .background((0, 0, 0, 0))
