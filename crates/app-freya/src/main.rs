@@ -360,7 +360,7 @@ pub fn app() -> impl IntoElement {
     let pal_idx = use_state(|| 0usize);
     let pager_until = use_state(|| Instant::now() + Duration::from_secs(2));
     let pal_rev = use_state(|| 0u64);
-    let pal_seen = use_hook(|| std::rc::Rc::new(std::cell::Cell::new(palette_mtime())));
+    let pal_seen = use_state(palette_mtime);
 
     let bookmarks = use_state::<Vec<(u8, u16)>>(|| {
         if let Ok(v) = std::env::var("QURAN_MARKS") {
@@ -495,7 +495,7 @@ pub fn app() -> impl IntoElement {
         let until = pager_until;
         let mut on = pager_on;
         let mut pr = pal_rev;
-        let seen = std::rc::Rc::clone(&pal_seen);
+        let mut seen = pal_seen;
         move || async move {
             loop {
                 timer(Duration::from_millis(900)).await;
@@ -503,7 +503,7 @@ pub fn app() -> impl IntoElement {
                     on.set(false);
                 }
                 let m = palette_mtime();
-                if m != seen.get() {
+                if m != *seen.peek() {
                     seen.set(m);
                     let v = *pr.peek() + 1;
                     pr.set(v);
