@@ -1,0 +1,9 @@
+/target
+/dist
+/.venv
+/.tools
+/data/raw
+/data/pages
+/data/quran.db
+/data/quran.db-*
+*.log

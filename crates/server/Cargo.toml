@@ -1,0 +1,21 @@
+[package]
+default-run = "quran-server"
+name = "quran-server"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+quran-model = { path = "../model" }
+anyhow = "1"
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tower = "0.5"
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
+ureq = { version = "2.12", features = ["json"] }
+
+[[bin]]
+name = "quran-seed"
+path = "src/bin/seed.rs"

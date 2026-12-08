@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["crates/model", "crates/server", "crates/web", "crates/app", "crates/app-freya"]
+default-members = ["crates/app-freya"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

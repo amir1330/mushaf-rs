@@ -1,0 +1,16 @@
+[package]
+name = "quran-app"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "quran-app"
+path = "src/main.rs"
+
+[dependencies]
+quran-model = { path = "../model" }
+quran-server = { path = "../server" }
+iced = { version = "0.14", features = ["image", "canvas", "advanced", "tokio"] }
+image = { version = "0.25", default-features = false, features = ["webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -1,0 +1,102 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Коран — UI (iced) · макет</title>
+<style>
+:root{--ui:Inter,"Inter Variable",system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#08090a;color:#c8cacd;font:13px/1.4 var(--ui);height:100vh;display:flex;flex-direction:column}
+.ctl{height:48px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid #1d1f22;background:#0d0e10}
+.ctl button{all:unset;cursor:pointer;height:28px;padding:0 10px;border-radius:6px;color:#8a8f98;font:500 12.5px var(--ui)}
+.ctl button:hover{background:#17181b;color:#e6e8ea}.ctl button.on{background:#1f2124;color:#fff;box-shadow:inset 0 0 0 1px #2c2f33}
+.ctl i{width:1px;height:16px;background:#26282c;margin:0 8px}.ctl span{margin-left:auto;color:#5d626a;font-size:12px}
+#view{flex:1;display:grid;place-items:center;overflow:auto}#holder{margin:16px}#holder{position:relative}
+/* ============ ARTBOARD ============ */
+.ab{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--bg);color:var(--text);font:400 17px/1.4 var(--ui);letter-spacing:-.003em;-webkit-font-smoothing:antialiased}
+.ab *{box-sizing:border-box}
+.ab[data-t=dark]{--bg:#0F1011;--surf:#16171A;--surf2:#1C1D21;--bd:#26282D;--bd2:#2F3238;--text:#EDEEF0;--mut:#868B94;--mut2:#5E636B;--acc:#6FB7A8;--acc-a:rgba(111,183,168,.22);--accfg:#08100E;--gold:#C8A34F;--hov:rgba(255,255,255,.045);--act:rgba(255,255,255,.08);--scrim:rgba(0,0,0,.55);--sh:0 0 0 1px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.55);--paper:#F1EBDA;--ink:#2B2619;--pbd:#B79A52;--pgsh:0 1px 2px rgba(0,0,0,.6),0 14px 40px rgba(0,0,0,.5)}
+.ab[data-t=light]{--bg:#EDECE8;--surf:#FBFBF9;--surf2:#F3F2EE;--bd:#DEDCD6;--bd2:#CFCDC6;--text:#1C1D1F;--mut:#6B7078;--mut2:#9A9EA5;--acc:#2D7A6B;--acc-a:rgba(45,122,107,.2);--accfg:#fff;--gold:#98741F;--hov:rgba(0,0,0,.04);--act:rgba(0,0,0,.07);--scrim:rgba(18,20,22,.38);--sh:0 0 0 1px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.14);--paper:#FFFCF2;--ink:#2B2619;--pbd:#B79A52;--pgsh:0 1px 2px rgba(0,0,0,.12),0 12px 32px rgba(0,0,0,.14)}
+.stage{position:absolute;top:0;bottom:0;left:0;right:var(--rp,0px);display:flex;align-items:center;justify-content:center;gap:18px}
+/* mushaf page placeholder */
+.pg{height:calc(var(--H) - 56px);aspect-ratio:1391/2166;max-width:100%;background:var(--paper);box-shadow:var(--pgsh);border-radius:2px;position:relative;container-type:size;color:var(--ink)}
+.pg .fr{position:absolute;inset:3.2cqw 3.2cqw 4.8cqw;border:1px solid var(--pbd);outline:1px solid var(--pbd);outline-offset:-5px}
+.pg .tx{position:absolute;left:8cqw;right:8cqw;top:9cqh;bottom:9cqh;display:grid;grid-template-rows:repeat(15,1fr)}
+.ln{direction:rtl;font:400 3.9cqw/1 "Amiri Quran","Amiri","Scheherazade New","Noto Naskh Arabic",serif;text-align:justify;text-align-last:justify;display:flex;align-items:center;white-space:nowrap;position:relative}
+.ln.h{justify-content:center;text-align-last:center;font-size:4.4cqw;border:1px solid var(--pbd);margin:.8cqh 0;color:var(--pbd);background:color-mix(in srgb,var(--pbd) 10%,transparent)}
+.pg .no{position:absolute;bottom:1.9cqw;left:0;right:0;text-align:center;font:500 2.2cqw var(--ui);color:var(--pbd)}
+.hl{position:absolute;background:var(--acc-a);z-index:2;pointer-events:none}.hl.hv{background:var(--hov);box-shadow:inset 0 0 0 1px var(--acc-a);border-radius:4px!important}
+.rose{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border:1.5px solid var(--gold);border-radius:50%;font:600 .42em var(--ui);margin:0 .3em;color:var(--gold);flex:none}
+/* progress, edge tab */
+.prog{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--bd)}.prog b{display:block;height:100%;width:6.95%;background:var(--acc)}
+.edge{position:absolute;left:0;top:50%;margin-top:-36px;width:24px;height:72px;border-radius:0 8px 8px 0;display:grid;place-items:center;color:var(--mut);opacity:.28;cursor:pointer}
+.edge:hover{opacity:1;background:var(--surf)}
+/* icons / buttons */
+svg.i{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:34px;height:34px;border-radius:6px;display:grid;place-items:center;color:var(--mut);cursor:pointer}
+.ib:hover{background:var(--hov);color:var(--text)}.ib:active{background:var(--act)}.ib:focus-visible,.b:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+.b{height:34px;padding:0 12px;border-radius:7px;display:inline-flex;align-items:center;gap:8px;color:var(--mut);font-weight:500;font-size:16px;cursor:pointer}
+.b:hover{background:var(--hov);color:var(--text)}.b b{color:var(--text);font-weight:500}.b em{font-style:normal;color:var(--mut2)}
+.top{position:absolute;top:0;left:0;right:var(--rp,0px);height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between}
+kbd{font:500 13px var(--ui);color:var(--mut);background:var(--surf2);border:1px solid var(--bd);border-bottom-width:2px;border-radius:5px;padding:0 7px;height:24px;display:inline-flex;align-items:center}
+/* side panel */
+.panel{position:absolute;top:0;right:0;bottom:0;width:440px;background:var(--surf);border-left:1px solid var(--bd);display:flex;flex-direction:column}
+.ph{height:60px;flex:none;display:flex;align-items:center;gap:2px;padding:0 14px 0 26px;border-bottom:1px solid var(--bd)}
+.ph .t{flex:1;display:flex;align-items:baseline;gap:8px}.ph b{font-weight:600;font-size:18px}.ph s{text-decoration:none;color:var(--mut);font-size:15px}
+.pb{padding:6px 26px 28px;overflow:hidden}
+.ar{direction:rtl;text-align:right;font:400 33px/2.25 "Amiri Quran","Amiri","Noto Naskh Arabic",serif;padding:12px 0 8px}
+.hr{height:1px;background:var(--bd);margin:12px 0 16px}
+.lab{font:600 12px var(--ui);letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.tr{font-size:18px;line-height:1.6}.tf{font-size:16px;line-height:1.65;color:color-mix(in srgb,var(--text) 82%,transparent)}
+.lk{color:var(--acc);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px;cursor:pointer}.lk:hover{text-decoration-thickness:2px}
+/* overlays */
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.drawer{position:absolute;left:0;top:0;bottom:0;width:400px;background:var(--surf);border-right:1px solid var(--bd);box-shadow:var(--sh);display:flex;flex-direction:column}
+.dh{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 20px;font-weight:600;font-size:18px;flex:none}
+.seg{display:flex;padding:2px;background:var(--bg);border:1px solid var(--bd);border-radius:7px}
+.seg span{flex:1;height:34px;display:grid;place-items:center;border-radius:6px;color:var(--mut);font-weight:500;font-size:15.5px;cursor:pointer}.seg span:hover{color:var(--text)}
+.seg span.on{background:var(--surf2);color:var(--text);box-shadow:0 0 0 1px var(--bd2),0 1px 2px rgba(0,0,0,.2)}
+.fld{height:42px;display:flex;align-items:center;gap:10px;padding:0 12px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--mut2);font-size:16px}
+.fld.f{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-a)}
+.row{height:46px;display:flex;align-items:center;gap:14px;padding:0 14px;margin:0 10px;border-radius:7px;position:relative;cursor:pointer}
+.row:hover,.row.h{background:var(--hov)}.row .n{width:28px;color:var(--mut2);font-size:14px;font-variant-numeric:tabular-nums}.row .nm{flex:1;font-size:17px}.row .p{color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
+.row.on{background:var(--act)}.row.on:before{content:"";position:absolute;left:-10px;top:11px;bottom:11px;width:3px;border-radius:2px;background:var(--acc)}.row.on .nm{font-weight:500}
+.card{position:absolute;left:50%;background:var(--surf);border-radius:12px;box-shadow:var(--sh);overflow:hidden;transform:translateX(-50%)}
+.pal{width:720px;top:16%}.pal .q{height:66px;display:flex;align-items:center;gap:12px;padding:0 20px;font-size:19px;border-bottom:1px solid var(--bd)}
+.car{width:2px;height:24px;background:var(--acc);margin-left:-8px}
+.grp{padding:14px 24px 6px;font-size:14px;font-weight:500;color:var(--mut2)}
+.pal .row{height:52px;margin:0 10px}.pal .row .nm{font-size:17px}
+.ft{height:50px;display:flex;align-items:center;gap:8px;padding:0 20px;border-top:1px solid var(--bd);color:var(--mut);font-size:14px;margin-top:10px}.ft kbd{margin-left:8px}
+.set{width:470px;top:50%;transform:translate(-50%,-50%)}.set .hd{height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 26px;font-size:18px;font-weight:600;border-bottom:1px solid var(--bd)}
+.set .bd{padding:10px 26px 16px}.rw{height:58px;display:flex;align-items:center;justify-content:space-between;font-size:17px}
+.tg{width:44px;height:25px;border-radius:13px;background:var(--surf2);border:1px solid var(--bd2);position:relative;cursor:pointer}.tg:after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:var(--mut)}
+.tg.on{background:var(--acc);border-color:var(--acc)}.tg.on:after{left:22px;background:var(--accfg)}
+.ky{display:flex;justify-content:space-between;align-items:center;height:40px;color:var(--mut);font-size:16px}
+</style></head><body>
+<div class="ctl" id="ctl"></div><div id="view"><div id="holder"></div></div>
+<script>
+const P={list:'M3.5 5h13M3.5 10h13M3.5 15h13',eye:'M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 12.2a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4',bm:'M5.5 3h9v14L10 13.5 5.5 17z',cp:'M7.5 7.5h8v8h-8zM12.5 7.5v-3h-8v8h3',x:'M5 5l10 10M15 5L5 15',s:'M9 15.5a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM14 14l3.5 3.5'};
+const ic=(n,c='ib')=>`<span class="${c}" tabindex="0"><svg class="i" viewBox="0 0 20 20"><path d="${P[n]}"/></svg></span>`;
+const AR='ٱللَّهُ لَآ إِلَـٰهَ إِلَّا هُوَ ٱلْحَىُّ ٱلْقَيُّومُ ۚ لَا تَأْخُذُهُۥ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُۥ مَا فِى ٱلسَّمَـٰوَٰتِ وَمَا فِى ٱلْأَرْضِ ۗ مَن ذَا ٱلَّذِى يَشْفَعُ عِندَهُۥٓ إِلَّا بِإِذْنِهِۦ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَىْءٍ مِّنْ عِلْمِهِۦٓ إِلَّا بِمَا شَآءَ ۚ وَسِعَ كُرْسِيُّهُ ٱلسَّمَـٰوَٰتِ وَٱلْأَرْضَ ۖ وَلَا يَـُٔودُهُۥ حِفْظُهُمَا ۚ وَهُوَ ٱلْعَلِىُّ ٱلْعَظِيمُ';
+const TR='Аллах - нет божества, кроме Него, Живого, Вседержителя. Им не овладевают ни дремота, ни сон. Ему принадлежит то, что на небесах, и то, что на земле. Кто станет заступаться перед Ним без Его дозволения? Он знает их будущее и прошлое. Они постигают из Его знания только то, что Он пожелает. Его Престол объемлет небеса и землю, и не тяготит Его оберегание их. Он - Возвышенный, Великий.';
+const TF='Как сказал Пророк Мухаммад, да благословит его Аллах и приветствует, это - величайший из коранических аятов, потому что он содержит в себе свидетельства единоборства, а также величия и безграничности качеств Всевышнего Создателя. См. также <span class="lk">2:256</span>, <span class="lk">3:2</span>...';
+const W=(AR+' '+AR+' '+AR).split(' ').filter(w=>w.length>1);
+const LH='(82cqh/15)',hlr=(l,rs,hv)=>rs.map((r,i)=>`<div class="hl${hv?' hv':''}" style="top:calc(9cqh + ${l+i}*${LH});height:${LH};right:calc(8cqw + 84cqw*${r[0]});left:calc(8cqw + 84cqw*${1-r[1]});border-radius:${i==0?'0 4px 4px 0':'0'}${i==rs.length-1?';border-bottom-left-radius:4px;border-top-left-radius:4px':''}"></div>`).join('');
+const pg=(n,hl)=>{let o='',k=0,per=Math.floor(W.length/14);for(let i=0;i<15;i++){if(i==0){o+='<div class="ln h">سورة البقرة</div>';continue}
+ let c=W.slice(k,k+7);k+=7;o+=`<div class="ln">${c.join(' ')}${i==9?'<span class="rose">255</span>':''}</div>`}
+ return `<div class="pg"><div class="fr"></div><div class="tx">${o}</div>${hl?hlr(7,[[.38,1],[0,1],[0,1]])+hlr(11,[[0,.5]],1):''}<div class="no">${n}</div></div>`};
+const prog='<div class="prog"><b></b></div>';
+const topbar=`<div class="top"><span class="b" tabindex="0"><b>Аль-Бакара</b><em>·</em>стр. 42</span>${ic('eye')}</div>`;
+const panel=`<div class="panel"><div class="ph"><div class="t"><b>Аят 2:255</b><s>Аль-Бакара</s></div>${ic('bm')}${ic('cp')}${ic('x')}</div><div class="pb"><div class="ar">${AR}</div><div class="hr"></div><div class="lab">Перевод · Э. Кулиев</div><div class="tr">${TR}</div><div class="hr"></div><div class="lab">Тафсир · ас-Саади</div><div class="tf">${TF}</div></div></div>`;
+const rows=(a,x)=>a.map((r,i)=>`<div class="row${i==x[0]?' on':''}${i==x[1]?' h':''}" tabindex="0"><span class="n">${r[0]}</span><span class="nm">${r[1]}</span><span class="p">${r[2]}</span></div>`).join('');
+const S=[
+['Чтение',()=>`<div class="stage">${pg(42)}</div><div class="edge"><svg class="i" viewBox="0 0 20 20"><path d="${P.list}"/></svg></div>${prog}`],
+['Верхняя панель',()=>`<div class="stage">${pg(42)}</div>${topbar}${prog}`],
+['Выбран аят',()=>`<div class="stage">${pg(42,1)}</div>${panel}${prog}`,440],
+['Список сур',()=>`<div class="stage">${pg(42)}</div><div class="scrim"></div><div class="drawer"><div class="dh">Навигация${ic('x')}</div><div style="padding:0 12px 8px"><div class="seg"><span class="on">Суры</span><span>Джузы</span><span>Хизбы</span></div></div><div style="padding:0 12px 8px"><div class="fld f"><svg class="i" viewBox="0 0 20 20"><path d="${P.s}"/></svg><span style="color:var(--text)">Фильтр</span></div></div>${rows([['01','Аль-Фатиха',1],['02','Аль-Бакара',2],['03','Аль-Имран',50],['04','Ан-Ниса',77],['05','Аль-Маида',106],['06','Аль-Анам',128]],[1,3])}</div>`],
+['Палитра',()=>`<div class="stage">${pg(42)}</div><div class="scrim"></div><div class="card pal"><div class="q"><svg class="i" viewBox="0 0 20 20" style="color:var(--mut)"><path d="${P.s}"/></svg>Престол<span class="car"></span></div><div class="grp">Аят</div>${rows([['2:255','Аят аль-Курси','стр. 42']],[0])}<div class="grp">Поиск по переводу</div>${rows([['2:255','Его Престол объемлет небеса и землю','стр. 42'],['11:7','…Его Престол был над водой','стр. 222']],[])}<div class="grp">Сура</div>${rows([['02','Аль-Бакара','стр. 2']],[])}<div class="ft"><kbd>Enter</kbd>перейти<kbd>Esc</kbd>закрыть</div></div>`],
+['Настройки',()=>`<div class="stage">${pg(42)}</div><div class="scrim"></div><div class="card set"><div class="hd">Вид${ic('x')}</div><div class="bd"><div class="rw">Тема<div class="seg" style="width:200px"><span class="on">Тёмная</span><span>Светлая</span></div></div><div class="rw">Разворот<div class="tg"></div></div><div class="hr" style="margin:8px 0"></div><div class="lab">Клавиши</div><div class="ky">Палитра<kbd>Ctrl K</kbd></div><div class="ky">Навигация<kbd>Ctrl B</kbd></div><div class="ky">Страница<span><kbd>←</kbd> <kbd>→</kbd></span></div><div class="ky">Закрыть<kbd>Esc</kbd></div></div></div>`],
+['Разворот',()=>`<div class="stage">${pg(43)}${pg(42,1)}</div>${panel}${prog}`,440]];
+let st=0,sz=1440,th='dark',fit=true;
+const ctl=document.getElementById('ctl');
+function bar(){ctl.innerHTML=S.map((s,i)=>`<button class="${i==st?'on':''}" onclick="st=${i};go()">${i+1} ${s[0]}</button>`).join('')+'<i></i>'+[1440,1920].map(z=>`<button class="${z==sz?'on':''}" onclick="sz=${z};go()">${z}×${z*5/8*1.0|0?(z==1440?900:1200):0}</button>`).join('')+'<i></i>'+['dark','light'].map(t=>`<button class="${t==th?'on':''}" onclick="th='${t}';go()">${t=='dark'?'Тёмная':'Светлая'}</button>`).join('')+`<button class="${fit?'':'on'}" onclick="fit=!fit;go()">100%</button>`+'<span>← → переключают состояния</span>'}
+function go(){const H=sz==1440?900:1200,[,f,rp]=S[st];bar();const v=document.getElementById('view'),k=fit?Math.min((v.clientWidth-32)/sz,(v.clientHeight-32)/H):1,h=document.getElementById('holder');
+ h.style.width=sz*k+'px';h.style.height=H*k+'px';h.innerHTML=`<div class="ab" data-t="${th}" style="width:${sz}px;height:${H}px;--W:${sz}px;--H:${H}px;--rp:${rp||0}px;transform:scale(${k})">${f()}</div>`}
+addEventListener('resize',go);addEventListener('keydown',e=>{if(e.key=='ArrowRight')st=(st+1)%S.length;else if(e.key=='ArrowLeft')st=(st+S.length-1)%S.length;else return;go()});go();
+</script></body></html>
