@@ -744,6 +744,7 @@ pub fn app() -> impl IntoElement {
                             (false, None) => 0,
                         };
                         selected.set(Some(list[next]));
+                        drawer.set(false);
                     }
                     _ => {}
                 }
@@ -990,6 +991,7 @@ fn page_card(
                 selected.set(Some((s, a)));
             }
             hover.set(Some((s, a)));
+            drawer.set(false);
         });
 
     // тёмная тема: тёплое свечение вокруг страницы, чтобы она не «висела» на чёрном
