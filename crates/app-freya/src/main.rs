@@ -780,7 +780,6 @@ pub fn app() -> impl IntoElement {
                         .horizontal()
                         .main_align(Alignment::Center)
                         .cross_align(Alignment::Center)
-                        .overflow(Overflow::Clip)
                         .spacing(gap)
                         .children(pages.iter().map(|pg| {
                             let _ = pg;
@@ -1771,8 +1770,8 @@ where
                 .font_family(UI)
                 .font_size(11.0)
                 .text_align(TextAlign::Right)
-                .width(Size::px(30.0))
-                .margin(Gaps::new(0.0, 4.0, 0.0, 0.0))
+                .width(Size::px(34.0))
+                .margin(Gaps::new(0.0, 18.0, 0.0, 0.0))
                 .color(p.mu2)
                 .text(r.page.to_string()),
         )
