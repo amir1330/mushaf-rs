@@ -834,6 +834,8 @@ pub fn app() -> impl IntoElement {
                                         selected,
                                         hover,
                                         drawer,
+                                        *pg == pages[0] || pages.len() == 1,
+                                        *pg == *pages.last().unwrap() || pages.len() == 1,
                                         picture,
                                     );
                                     if cc.len() > 4 {
@@ -929,6 +931,8 @@ fn page_card(
     mut selected: State<Option<(u8, u16)>>,
     mut hover: State<Option<(u8, u16)>>,
     mut drawer: State<bool>,
+    fade_left: bool,
+    fade_right: bool,
     picture: Element,
 ) -> Element {
     let Some(data) = data else {
@@ -1008,53 +1012,63 @@ fn page_card(
         .shadow(shadow)
         .child(picture)
         .child(overlay)
-        .child(edge_fade(p, w, h))
+        .child(edge_fade(p, w, h, fade_left, fade_right))
         .into_element()
 }
 
-fn edge_fade(p: Pal, w: f32, h: f32) -> Element {
-    let t = (w.min(h) * 0.05).clamp(18.0, 46.0);
-    let c0 = (p.bg.0, p.bg.1, p.bg.2, 255);
-    let c1 = (p.bg.0, p.bg.1, p.bg.2, 0);
+fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
+    // мягкая виньетка: три стопа, чтобы не было резкой полосы
+    let t = (w.min(h) * 0.085).clamp(24.0, 90.0);
+    let a = (p.bg.0, p.bg.1, p.bg.2, 255);
+    let b = (p.bg.0, p.bg.1, p.bg.2, 120);
+    let c = (p.bg.0, p.bg.1, p.bg.2, 0);
     let grad = |angle: f32| {
         Fill::LinearGradient(Box::new(
-            LinearGradient::new().angle(angle).stop((c0, 0.0)).stop((c1, 1.0)),
+            LinearGradient::new()
+                .angle(angle)
+                .stop((a, 0.0))
+                .stop((b, 0.45))
+                .stop((c, 1.0)),
         ))
     };
-    rect()
+    let mut root = rect()
         .width(Size::px(w))
         .height(Size::px(h))
         .position(Position::new_absolute().top(0.0).left(0.0))
-        .layer(Layer::Relative(3))
-        .child(
-            rect()
-                .position(Position::new_absolute().top(0.0).left(0.0))
-                .width(Size::px(w))
-                .height(Size::px(t))
-                .background(grad(90.0)),
-        )
-        .child(
-            rect()
-                .position(Position::new_absolute().bottom(0.0).left(0.0))
-                .width(Size::px(w))
-                .height(Size::px(t))
-                .background(grad(270.0)),
-        )
-        .child(
+        .layer(Layer::Relative(3));
+    root = root.child(
+        rect()
+            .position(Position::new_absolute().top(0.0).left(0.0))
+            .width(Size::px(w))
+            .height(Size::px(t))
+            .background(grad(90.0)),
+    );
+    root = root.child(
+        rect()
+            .position(Position::new_absolute().bottom(0.0).left(0.0))
+            .width(Size::px(w))
+            .height(Size::px(t))
+            .background(grad(270.0)),
+    );
+    if left {
+        root = root.child(
             rect()
                 .position(Position::new_absolute().top(0.0).left(0.0))
                 .width(Size::px(t))
                 .height(Size::px(h))
                 .background(grad(0.0)),
-        )
-        .child(
+        );
+    }
+    if right {
+        root = root.child(
             rect()
                 .position(Position::new_absolute().top(0.0).right(0.0))
                 .width(Size::px(t))
                 .height(Size::px(h))
                 .background(grad(180.0)),
-        )
-        .into_element()
+        );
+    }
+    root.into_element()
 }
 
 fn hit(segs: &[Segment], x: f64, y: f64) -> Option<(u8, u16)> {
