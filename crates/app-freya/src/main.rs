@@ -237,7 +237,15 @@ fn read_system_palette() -> Option<Pal> {
             format!("{home}/.config/quickshell/colors.json"),
             format!("{home}/.cache/wal/colors.json"),
         ];
-        for path in candidates {
+        let mut candidates: Vec<_> = candidates
+            .into_iter()
+            .filter_map(|p| {
+                let m = std::fs::metadata(&p).ok()?.modified().ok()?;
+                Some((m, p))
+            })
+            .collect();
+        candidates.sort_by_key(|(m, _)| *m);
+        for (_, path) in candidates.into_iter().rev() {
             let Ok(txt) = std::fs::read_to_string(&path) else { continue };
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { continue };
             // DMS: { mode, colors: { dark: {...}, light: {...} } }
@@ -370,8 +378,10 @@ pub fn app() -> impl IntoElement {
         })
         .expect("watcher");
         let home = std::env::var("HOME").unwrap_or_default();
-        let dir = std::path::PathBuf::from(home).join(".local/state/dms");
-        let _ = watcher.watch(&dir, notify::RecursiveMode::NonRecursive);
+        for sub in [".local/state/dms", ".cache/dms", ".cache/wal"] {
+            let dir = std::path::PathBuf::from(&home).join(sub);
+            let _ = watcher.watch(&dir, notify::RecursiveMode::NonRecursive);
+        }
         Box::leak(Box::new(watcher));
         Arc::new(Mutex::new(rx))
     });
