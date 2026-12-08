@@ -1304,27 +1304,28 @@ fn drawer_view(
             .collect(),
     };
 
-    let list = rect()
-        .width(Size::fill())
-        .spacing(2.0)
-        .children(rows.into_iter().map(|r| {
-            let rid = 100 + r.num as u64;
-            let active = r.active;
-            drawer_row(r, p, active, hv, rid, {
-                let mut page = page;
-                let mut selected = selected;
-                let mut drawer = drawer;
-                move |row: Row| {
-                    page.set(row.page);
-                    if let Some(s) = row.surah {
-                        selected.set(Some((s, row.sub_ayah)));
-                    } else {
-                        selected.set(None);
-                    }
-                    drawer.set(false);
-                }
-            })
-        }));
+    // виртуализованный список: строятся только видимые строки
+    let rows_rc = std::rc::Rc::new(rows);
+    let rows_v = std::rc::Rc::clone(&rows_rc);
+    let list = VirtualScrollView::new(move |item, _| {
+        let r = rows_v[item.index].clone();
+        let rid = 100 + r.num as u64;
+        let active = r.active;
+        let mut page = page;
+        let mut selected = selected;
+        let mut drawer = drawer;
+        drawer_row(r, p, active, hv, rid, move |row: Row| {
+            page.set(row.page);
+            if let Some(s) = row.surah {
+                selected.set(Some((s, row.sub_ayah)));
+            } else {
+                selected.set(None);
+            }
+            drawer.set(false);
+        })
+    })
+    .length(rows_rc.len())
+    .item_size(48.0);
 
     let mut drawer_state = drawer;
     let mut dark_state = dark;
@@ -1384,11 +1385,12 @@ fn drawer_view(
                 .child(search_box(filter, "Поиск суры", p)),
         )
         .child(
-            ScrollView::new()
-                .show_scrollbar(false)
-                .width(Size::fill())
-                .height(Size::px((wh - TOPBAR_H - 214.0).max(120.0)))
-                .child(rect().padding(Gaps::new(0.0, 10.0, 12.0, 10.0)).child(list)),
+            rect()
+                .padding(Gaps::new(0.0, 10.0, 12.0, 10.0))
+                .child(
+                    list.width(Size::fill())
+                        .height(Size::px((wh - TOPBAR_H - 214.0).max(120.0))),
+                ),
         )
         .child(rule(p))
         .child(
