@@ -881,11 +881,18 @@ fn page_card(
             hover.set(Some((s, a)));
         });
 
+    // тёмная тема: тёплое свечение вокруг страницы, чтобы она не «висела» на чёрном
+    let shadow = if p.bg == Pal::DARK.bg {
+        (0.0, 0.0, 150.0, 26.0, (241, 235, 218, 34))
+    } else {
+        (0.0, 12.0, 44.0, 0.0, p.sh)
+    };
+
     rect()
         .width(Size::px(w))
         .height(Size::px(h))
         .corner_radius(2.0)
-        .shadow((0.0, 12.0, 44.0, 0.0, p.sh))
+        .shadow(shadow)
         .child(picture)
         .child(overlay)
         .into_element()
