@@ -1561,12 +1561,21 @@ fn drawer_view(
             .collect(),
     };
 
-    // список начинается с текущей суры/джуза, а не с Фатихи
-    let mut rows = rows;
-    if let Some(pos) = rows.iter().position(|r| r.active) {
-        rows.rotate_left(pos);
-    }
+    // список не переставляем: просто прокручиваем к текущей суре
+    let active_idx = rows.iter().position(|r| r.active).unwrap_or(0);
     // виртуализованный список: строятся только видимые строки
+    let controller = use_scroll_controller(ScrollConfig::default);
+    {
+        let mut c = controller;
+        let did = use_hook(|| std::cell::Cell::new(false));
+        let offset = (active_idx as f32 * 48.0) as i32;
+        use_side_effect(move || {
+            if !did.get() {
+                did.set(true);
+                c.scroll_to_y(offset);
+            }
+        });
+    }
     let rows_rc = std::rc::Rc::new(rows);
     let rows_v = std::rc::Rc::clone(&rows_rc);
     let list = VirtualScrollView::new(move |item, _| {
@@ -1590,7 +1599,8 @@ fn drawer_view(
         })
     })
     .length(rows_rc.len())
-    .item_size(48.0);
+    .item_size(48.0)
+    .scroll_controller(controller);
 
     let mut drawer_state = drawer;
     let mut dark_state = dark;
