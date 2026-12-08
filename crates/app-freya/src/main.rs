@@ -1025,56 +1025,52 @@ fn page_card(
 }
 
 fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
-    // мягкая виньетка: три стопа, чтобы не было резкой полосы
-    let t = (w.min(h) * 0.085).clamp(24.0, 90.0);
-    let a = (p.bg.0, p.bg.1, p.bg.2, 255);
-    let b = (p.bg.0, p.bg.1, p.bg.2, 120);
-    let c = (p.bg.0, p.bg.1, p.bg.2, 0);
-    let grad = |angle: f32| {
-        Fill::LinearGradient(Box::new(
-            LinearGradient::new()
-                .angle(angle)
-                .stop((a, 0.0))
-                .stop((b, 0.45))
-                .stop((c, 1.0)),
-        ))
-    };
+    // градиент из полос: гарантированно рисуется (в отличие от Fill::LinearGradient)
+    let t = (w.min(h) * 0.09).clamp(26.0, 96.0);
+    let steps = 26usize;
+    let d = t / steps as f32;
     let mut root = rect()
         .width(Size::px(w))
         .height(Size::px(h))
         .position(Position::new_absolute().top(0.0).left(0.0))
         .layer(Layer::Relative(3));
-    root = root.child(
-        rect()
-            .position(Position::new_absolute().top(0.0).left(0.0))
-            .width(Size::px(w))
-            .height(Size::px(t))
-            .background(grad(90.0)),
-    );
-    root = root.child(
-        rect()
-            .position(Position::new_absolute().bottom(0.0).left(0.0))
-            .width(Size::px(w))
-            .height(Size::px(t))
-            .background(grad(270.0)),
-    );
-    if left {
+    for i in 0..steps {
+        let k = 1.0 - i as f32 / steps as f32;
+        let a = (255.0 * k.powf(1.7)) as u8;
+        let c = (p.bg.0, p.bg.1, p.bg.2, a);
+        let off = i as f32 * d;
         root = root.child(
             rect()
-                .position(Position::new_absolute().top(0.0).left(0.0))
-                .width(Size::px(t))
-                .height(Size::px(h))
-                .background(grad(0.0)),
+                .position(Position::new_absolute().top(off).left(0.0))
+                .width(Size::px(w))
+                .height(Size::px(d + 1.0))
+                .background(c),
         );
-    }
-    if right {
         root = root.child(
             rect()
-                .position(Position::new_absolute().top(0.0).right(0.0))
-                .width(Size::px(t))
-                .height(Size::px(h))
-                .background(grad(180.0)),
+                .position(Position::new_absolute().bottom(off).left(0.0))
+                .width(Size::px(w))
+                .height(Size::px(d + 1.0))
+                .background(c),
         );
+        if left {
+            root = root.child(
+                rect()
+                    .position(Position::new_absolute().top(0.0).left(off))
+                    .width(Size::px(d + 1.0))
+                    .height(Size::px(h))
+                    .background(c),
+            );
+        }
+        if right {
+            root = root.child(
+                rect()
+                    .position(Position::new_absolute().top(0.0).right(off))
+                    .width(Size::px(d + 1.0))
+                    .height(Size::px(h))
+                    .background(c),
+            );
+        }
     }
     root.into_element()
 }
