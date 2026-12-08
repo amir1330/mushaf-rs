@@ -1039,16 +1039,17 @@ fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
         let a = (255.0 * k.powf(1.7)) as u8;
         let c = (p.bg.0, p.bg.1, p.bg.2, a);
         let off = i as f32 * d;
+        // всё рисуется СНАРУЖИ страницы, сама страница не перекрывается
         root = root.child(
             rect()
-                .position(Position::new_absolute().top(off).left(0.0))
+                .position(Position::new_absolute().top(off - t).left(0.0))
                 .width(Size::px(w))
                 .height(Size::px(d + 1.0))
                 .background(c),
         );
         root = root.child(
             rect()
-                .position(Position::new_absolute().bottom(off).left(0.0))
+                .position(Position::new_absolute().bottom(off - t).left(0.0))
                 .width(Size::px(w))
                 .height(Size::px(d + 1.0))
                 .background(c),
@@ -1056,7 +1057,7 @@ fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
         if left {
             root = root.child(
                 rect()
-                    .position(Position::new_absolute().top(0.0).left(off))
+                    .position(Position::new_absolute().top(0.0).left(off - t))
                     .width(Size::px(d + 1.0))
                     .height(Size::px(h))
                     .background(c),
@@ -1065,7 +1066,7 @@ fn edge_fade(p: Pal, w: f32, h: f32, left: bool, right: bool) -> Element {
         if right {
             root = root.child(
                 rect()
-                    .position(Position::new_absolute().top(0.0).right(off))
+                    .position(Position::new_absolute().top(0.0).right(off - t))
                     .width(Size::px(d + 1.0))
                     .height(Size::px(h))
                     .background(c),
