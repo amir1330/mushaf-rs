@@ -1121,12 +1121,15 @@ fn panel(
 ) -> Element {
     let marked = bookmarks.read().contains(&(a.surah, a.ayah));
     let key = (a.surah, a.ayah);
-    let text_for_copy = format!(
-        "{}\n\n{}\n\n{}",
-        a.text,
-        a.translation,
-        a.tafsir.clone().unwrap_or_default()
-    );
+    // порядок: арабский → смысловой перевод → тафсир → откуда это
+    let mut text_for_copy = format!("{}\n\n{}", a.text, a.translation);
+    if let Some(t) = a.tafsir.as_ref() {
+        text_for_copy.push_str(&format!("\n\n{t}"));
+    }
+    text_for_copy.push_str(&format!(
+        "\n\n— сура «{}», аят {}:{}",
+        surah, a.surah, a.ayah
+    ));
     let mut notify = move |msg: &str| {
         toast_text.set(msg.to_string());
         toast_until.set(Instant::now() + Duration::from_millis(1600));
