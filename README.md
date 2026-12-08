@@ -9,7 +9,7 @@
 ## Установка
 
 ```bash
-git clone https://github.com/amir1330/mushaf-rs && cd mushaf
+git clone https://github.com/amir1330/mushaf-rs && cd mushaf-rs
 ./scripts/install.sh
 ```
 
