@@ -268,12 +268,7 @@ impl Mushaf {
         let Some(k) = self.sel else { return };
         let Some(page) = self.sel_page() else { return };
         let Some(pd) = self.page_data.get(&page).cloned() else { return };
-        let rects: Vec<(f64, f64, f64, f64)> = pd
-            .segments
-            .iter()
-            .filter(|s| (s.surah, s.ayah) == k)
-            .map(|s| (s.x0, s.y0, s.x1, s.y1))
-            .collect();
+        let rects = merged_visual_rects(&pd.segments, k);
         if rects.is_empty() {
             return;
         }
@@ -1469,20 +1464,27 @@ impl Mushaf {
             }
             let mut vis: Vec<AnyElement> = Vec::new();
             for (vk, is_sel) in targets {
-                for seg in segs.iter().filter(|s| key(s) == vk) {
-                    let x0 = f32::from(pw) * seg.x0 as f32 - 4.;
-                    let x1 = f32::from(pw) * seg.x1 as f32 + 4.;
-                    let raw_y0 = f32::from(ph) * seg.y0 as f32 + 1.;
-                    let raw_y1 = f32::from(ph) * seg.y1 as f32 - 1.;
-                    let v = gpui_kit::div()
+                let rects = merged_visual_rects(segs, vk);
+                let n = rects.len();
+                for (j, (x0, y0, x1, y1)) in rects.iter().enumerate() {
+                    let first = j == 0;
+                    let last = j == n - 1;
+                    let mut v = gpui_kit::div()
                         .absolute()
-                        .left(px(x0))
-                        .top(px(raw_y0))
-                        .w(px((x1 - x0).max(2.)))
-                        .h(px((raw_y1 - raw_y0).max(2.)))
-                        .rounded(px(6.))
+                        .left(px(f32::from(pw) * *x0 as f32))
+                        .top(px(f32::from(ph) * *y0 as f32))
+                        .w(px((f32::from(pw) * (*x1 - *x0) as f32).max(2.)))
+                        .h(px((f32::from(ph) * (*y1 - *y0) as f32).max(2.)))
                         .when(is_sel, |el| el.bg(t.hl_select))
                         .when(!is_sel, |el| el.bg(t.hl_hover));
+                    // на стыке строк скругляем только внешние углы (ТЗ §9)
+                    if first && last {
+                        v = v.rounded(px(6.));
+                    } else if first {
+                        v = v.rounded_tl(px(6.)).rounded_tr(px(6.));
+                    } else if last {
+                        v = v.rounded_bl(px(6.)).rounded_br(px(6.));
+                    }
                     vis.push(v.into_any_element());
                 }
             }
@@ -1493,6 +1495,38 @@ impl Mushaf {
 
         page
     }
+}
+
+/// Объединённые прямоугольники аята для ПОДСВЕТКИ (ТЗ §9): строки
+/// смыкаются по середине межстрочного зазора — многострочный аят
+/// подсвечен сплошным блоком; 1px просвет остаётся только с чужими аятами
+/// (верх первой строки / низ последней). Горизонтальный паддинг 4px
+/// в_native-координатах (4/1194), одинаков и для оверлея, и для запечки.
+pub fn merged_visual_rects(
+    segs: &[quran_model::Segment],
+    k: (u8, u16),
+) -> Vec<(f64, f64, f64, f64)> {
+    const XPAD: f64 = 4.0 / 1194.0;
+    const YINSET: f64 = 1.0 / 1837.0;
+    let own: Vec<&quran_model::Segment> =
+        segs.iter().filter(|s| (s.surah, s.ayah) == k).collect();
+    let mut out = Vec::with_capacity(own.len());
+    for (j, seg) in own.iter().enumerate() {
+        let first = j == 0;
+        let last = j == own.len() - 1;
+        let y0 = if first {
+            seg.y0 + YINSET
+        } else {
+            (own[j - 1].y1 + seg.y0) / 2.0
+        };
+        let y1 = if last {
+            seg.y1 - YINSET
+        } else {
+            (seg.y1 + own[j + 1].y0) / 2.0
+        };
+        out.push((seg.x0 - XPAD, y0.min(seg.y1), seg.x1 + XPAD, y1.max(y0)));
+    }
+    out
 }
 
 /// rgba(hex+alpha) → Hsla одним вызовом.
