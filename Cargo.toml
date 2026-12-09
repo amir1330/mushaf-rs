@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/model", "crates/server", "crates/web", "crates/app", "crates/app-freya"]
+members = ["crates/model", "crates/server", "crates/web", "crates/app", "crates/app-freya", "crates/app-gpui"]
 default-members = ["crates/app-freya"]
 
 [workspace.package]
