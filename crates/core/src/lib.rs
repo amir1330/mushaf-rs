@@ -14,7 +14,16 @@ pub struct Palette {
     pub mu: (u8, u8, u8),
     pub mu2: (u8, u8, u8),
     pub acc: (u8, u8, u8),
+    /// цвет текста поверх акцента (on_primary)
+    pub acc_fg: (u8, u8, u8),
     pub dark: bool,
+}
+
+/// Обе палитры DMS Shell: тёмная и светлая, и текущий режим оболочки.
+pub struct SysPalettes {
+    pub dark: Palette,
+    pub light: Palette,
+    pub mode_dark: bool,
 }
 
 /// Открыть базу: сначала read-only (пакеты, read-only носители),
@@ -133,14 +142,34 @@ pub fn system_palette() -> Option<Palette> {
         .and_then(|c| c.get(mode))
         .or_else(|| v.get("colors"))
         .unwrap_or(&v);
+    let mut p = palette_from(c)?;
+    p.dark = p.bg.0 as u32 * 30 + p.bg.1 as u32 * 59 + p.bg.2 as u32 * 11 < 12800;
+    Some(p)
+}
+
+/// Тёмная и светлая палитры DMS одним чтением (для тем GPUI).
+pub fn system_palettes() -> Option<SysPalettes> {
+    let path = palette_file()?;
+    let txt = std::fs::read_to_string(path).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+    let colors = v.get("colors")?;
+    let dark = palette_from(colors.get("dark")?)?;
+    let light = palette_from(colors.get("light").unwrap_or(colors.get("dark")?))?;
+    let mode_dark = v
+        .get("mode")
+        .and_then(|m| m.as_str())
+        .map(|m| m == "dark")
+        .unwrap_or(false);
+    Some(SysPalettes { dark, light, mode_dark })
+}
+
+fn palette_from(c: &serde_json::Value) -> Option<Palette> {
     let bg = pick(c, &["background", "surface", "base"])?;
     let tx = pick(c, &["on_background", "on_surface", "text", "foreground"])?;
     let acc = pick(c, &["primary", "accent", "blue"])?;
-    let surf = pick(
-        c,
-        &["surface_container", "surface", "surface1"],
-    )
-    .unwrap_or(bg);
+    let acc_fg = pick(c, &["on_primary", "on_accent", "primary_foreground"])
+        .unwrap_or((255, 255, 255));
+    let surf = pick(c, &["surface_container", "surface", "surface1"]).unwrap_or(bg);
     let surf2 = pick(
         c,
         &[
@@ -153,7 +182,7 @@ pub fn system_palette() -> Option<Palette> {
     let bd = pick(c, &["outline_variant", "outline", "border"]).unwrap_or(bg);
     let bd2 = pick(c, &["outline", "outline_variant"]).unwrap_or(bd);
     let mu = pick(c, &["on_surface_variant", "secondary"]).unwrap_or(tx);
-    let lum = (bg.0 as u32 * 30 + bg.1 as u32 * 59 + bg.2 as u32 * 11) / 100;
+    let dark = bg.0 as u32 * 30 + bg.1 as u32 * 59 + bg.2 as u32 * 11 < 12800;
     Some(Palette {
         bg,
         surf,
@@ -164,7 +193,8 @@ pub fn system_palette() -> Option<Palette> {
         mu,
         mu2: bd2,
         acc,
-        dark: lum < 128,
+        acc_fg,
+        dark,
     })
 }
 

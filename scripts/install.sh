@@ -8,13 +8,13 @@ PREFIX="${PREFIX:-$HOME/.local}"
 DATA="$HOME/.local/share/mushaf"
 BIN="$PREFIX/bin/mushaf"
 
-echo "→ сборка release"
+echo "→ сборка release (GPUI)"
 export PATH="$HOME/.cargo/bin:$PATH"
-cargo build --release -p quran-app-freya
+cargo build --release -p quran-app-gpui
 
 echo "→ бинарь: $BIN"
 mkdir -p "$PREFIX/bin"
-install -m 0755 target/release/quran-app-freya "$BIN"
+install -m 0755 target/release/quran-app-gpui "$BIN"
 
 echo "→ данные: $DATA"
 mkdir -p "$DATA/data"
@@ -49,7 +49,7 @@ Icon=mushaf
 Terminal=false
 Categories=Education;Literature;
 Keywords=quran;коран;мусхаф;قرآن;
-StartupWMClass=org.quran.reader
+StartupWMClass=mushaf
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
