@@ -474,6 +474,12 @@ pub fn app() -> impl IntoElement {
     } else {
         vec![cur]
     };
+    // на экране: слева — следующая страница, справа — текущая (книга читается RTL)
+    let display: Vec<u16> = if pages.len() == 2 {
+        vec![pages[1], pages[0]]
+    } else {
+        pages.clone()
+    };
 
     let data: Option<PageData> = db.page(cur).ok().flatten();
     let ayah: Option<AyahData> = match sel {
@@ -766,12 +772,13 @@ pub fn app() -> impl IntoElement {
                     return;
                 }
                 match &e.key {
-                    Key::Named(NamedKey::ArrowRight) => {
+                    // арабский читается справа налево: дальше — стрелка ВЛЕВО
+                    Key::Named(NamedKey::ArrowLeft) => {
                         let step = page_step(&win);
                         let n = (*page.peek() + step).min(total);
                         page.set(n);
                     }
-                    Key::Named(NamedKey::ArrowLeft) => {
+                    Key::Named(NamedKey::ArrowRight) => {
                         let step = page_step(&win);
                         let n = (*page.peek()).saturating_sub(step).max(1);
                         page.set(n);
@@ -833,8 +840,9 @@ pub fn app() -> impl IntoElement {
                         .main_align(Alignment::Center)
                         .cross_align(Alignment::Center)
                         .spacing(gap)
-                        .children(pages.iter().map(|pg| {
-                            let _ = pg;
+                        .children(display.iter().enumerate().map(|(di, pg)| {
+                            let is_first = di == 0;
+                            let is_last = di == display.len() - 1;
                             let page_data = db.page(*pg).ok().flatten();
                             let handle = cache.get(*pg).or_else(|| {
                                 if *pg == cur {
@@ -893,8 +901,8 @@ pub fn app() -> impl IntoElement {
                                         selected,
                                         hover,
                                         drawer,
-                                        *pg == pages[0] || pages.len() == 1,
-                                        *pg == *pages.last().unwrap() || pages.len() == 1,
+                                        is_first || display.len() == 1,
+                                        is_last || display.len() == 1,
                                         picture,
                                     );
                                     if cc.len() > 4 {
@@ -1255,7 +1263,7 @@ fn pager(page: u16, total: u16, w: f32, h: f32, p: Pal, mut state: State<u16>) -
                 .corner_radius(5.0)
                 .cursor(CursorIcon::Pointer)
                 .on_pointer_down(move |_| {
-                    let v = (*state.peek()).saturating_sub(1).max(1);
+                    let v = (*state.peek() + 1).min(total);
                     state.set(v);
                 })
                 .child(icon("chevron-left", 12.0, 1.4, p.mu)),
@@ -1275,7 +1283,7 @@ fn pager(page: u16, total: u16, w: f32, h: f32, p: Pal, mut state: State<u16>) -
                 .corner_radius(5.0)
                 .cursor(CursorIcon::Pointer)
                 .on_pointer_down(move |_| {
-                    let v = (*state.peek() + 1).min(total);
+                    let v = (*state.peek()).saturating_sub(1).max(1);
                     state.set(v);
                 })
                 .child(icon("chevron-right", 12.0, 1.4, p.mu)),
