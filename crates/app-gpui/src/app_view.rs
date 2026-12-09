@@ -1393,36 +1393,47 @@ impl Mushaf {
         };
         page = page.child(content);
 
-        // единый слой хит-зон аятов: hover через mouse_move с
-        // stop_propagation — без enter/leave, поэтому не мигает при
-        // переходе между строками одного аята (ТЗ §9)
+        // хит-зоны аятов (ТЗ §9): строки одного аята смыкаются по
+        // вертикали — каждая делит межстрочный зазор по середине, поэтому
+        // внутри аята нет «мёртвых» полос, а с соседями наложений нет
         if let Some(pd) = pd {
-            let hover = self.hover;
-            let sel = self.sel;
+            let segs = &pd.segments;
+            let key = |s: &quran_model::Segment| (s.surah, s.ayah);
             let sel_here = self.sel.filter(|_| self.sel_page() == Some(p));
-            let mut kids: Vec<AnyElement> = Vec::with_capacity(pd.segments.len());
-            for (ix, seg) in pd.segments.iter().enumerate() {
-                let k = (seg.surah, seg.ayah);
-                let is_sel = sel == Some(k) && sel_here == Some(k);
-                let is_hover = hover == Some(k) && !is_sel;
-                let x0 = pw * seg.x0 as f32;
-                let y0 = ph * seg.y0 as f32;
-                let x1 = pw * seg.x1 as f32;
-                let y1 = ph * seg.y1 as f32;
+
+            let mut kids: Vec<AnyElement> = Vec::with_capacity(segs.len());
+            for (ix, seg) in segs.iter().enumerate() {
+                let k = key(seg);
+                let prev_same = ix > 0 && key(&segs[ix - 1]) == k;
+                let next_same = segs.get(ix + 1).map_or(false, |s| key(s) == k);
+                let x0 = f32::from(pw) * seg.x0 as f32;
+                let x1 = f32::from(pw) * seg.x1 as f32;
+                let raw_y0 = f32::from(ph) * seg.y0 as f32;
+                let raw_y1 = f32::from(ph) * seg.y1 as f32;
+                // верх: к середине зазора с предыдущей строкой того же аята,
+                // иначе небольшой запас 2px (не крадём у аята сверху)
+                let y0 = if prev_same {
+                    let prev_y1 = f32::from(ph) * segs[ix - 1].y1 as f32;
+                    (prev_y1 + raw_y0) / 2.
+                } else {
+                    raw_y0 - 2.
+                };
+                let y1 = if next_same {
+                    let next_y0 = f32::from(ph) * segs[ix + 1].y0 as f32;
+                    (raw_y1 + next_y0) / 2.
+                } else {
+                    raw_y1 + 2.
+                };
+
                 let r = gpui_kit::div()
-                    // уникальный id на каждый сегмент: у многострочного
-                    // аята их несколько, дубли запрещены
+                    // уникальный id на каждый сегмент
                     .id(("ayah", ix))
                     .absolute()
-                    .left(x0)
-                    .top(y0)
-                    .w((x1 - x0).max(px(2.)))
-                    .h((y1 - y0).max(px(2.)))
-                    .rounded(px(6.))
+                    .left(px(x0))
+                    .top(px(y0))
+                    .w(px((x1 - x0).max(2.)))
+                    .h(px((y1 - y0).max(2.)))
                     .cursor_pointer()
-                    // выбранное запечено в текстуру; оверлей — только fallback
-                    .when(is_sel && baked.is_none(), |el| el.bg(t.hl_select))
-                    .when(is_hover, |el| el.bg(t.hl_hover))
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |m, _: &MouseDownEvent, window, cx| {
@@ -1441,6 +1452,43 @@ impl Mushaf {
                 kids.push(r.into_any_element());
             }
             page = page.children(kids);
+
+            // визуальная подсветка — отдельный слой поверх: исходные полосы
+            // аята с горизонтальным паддингом 4px и 1px просветом по
+            // вертикали, чтобы соседние строки не сливались (ТЗ §9).
+            // Выбранный остаётся видимым и при ховере другого аята
+            let show_sel = sel_here.filter(|_| baked.is_none());
+            let mut targets: Vec<((u8, u16), bool)> = Vec::new();
+            if let Some(sk) = show_sel {
+                targets.push((sk, true));
+            }
+            if let Some(hk) = self.hover {
+                if Some(hk) != show_sel {
+                    targets.push((hk, false));
+                }
+            }
+            let mut vis: Vec<AnyElement> = Vec::new();
+            for (vk, is_sel) in targets {
+                for seg in segs.iter().filter(|s| key(s) == vk) {
+                    let x0 = f32::from(pw) * seg.x0 as f32 - 4.;
+                    let x1 = f32::from(pw) * seg.x1 as f32 + 4.;
+                    let raw_y0 = f32::from(ph) * seg.y0 as f32 + 1.;
+                    let raw_y1 = f32::from(ph) * seg.y1 as f32 - 1.;
+                    let v = gpui_kit::div()
+                        .absolute()
+                        .left(px(x0))
+                        .top(px(raw_y0))
+                        .w(px((x1 - x0).max(2.)))
+                        .h(px((raw_y1 - raw_y0).max(2.)))
+                        .rounded(px(6.))
+                        .when(is_sel, |el| el.bg(t.hl_select))
+                        .when(!is_sel, |el| el.bg(t.hl_hover));
+                    vis.push(v.into_any_element());
+                }
+            }
+            if !vis.is_empty() {
+                page = page.children(vis);
+            }
         }
 
         page
