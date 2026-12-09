@@ -1,24 +1,36 @@
 //! Mushaf — читалка Корана на GPUI.
-//! Тёмная тема как у Linear, палитра DMS Shell, страницы 1441 H.
+//! Токены ТЗ, тёмная тема основная, раскладко-независимые хоткеи.
 
 mod app_view;
 mod drawer;
+mod layers;
 mod pages;
 mod palette;
+mod theme;
+mod ui;
 #[cfg(test)]
 mod smoke;
 
-use std::{borrow::Cow, path::PathBuf, rc::Rc};
+use std::{borrow::Cow, path::PathBuf};
 
 use gpui_kit::{
-    actions, application, init, open_window, point, px, size, App, AppContext, Bounds, WindowBounds, WindowDecorations, WindowOptions,
+    actions, application, init, open_window, point, px, size, App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowDecorations, WindowOptions,
 };
-use gpui_kit::component::{ActiveTheme, Theme, ThemeConfig, ThemeConfigColors, ThemeMode, TitleBar};
+
+use crate::app_view::Mushaf;
+use crate::layers::Layer;
 
 actions!(quran, [
-    NextPage, PrevPage, NextAyah, PrevAyah,
-    ToggleDrawer, OpenPalette, Escape,
+    NextPage, PrevPage, FirstPage, LastPage,
+    NextAyah, PrevAyah,
+    ToggleSidebar, ToggleTheme, ToggleFavorite, CopyAyah,
+    OpenPalette, Escape,
     ZoomIn, ZoomOut, ZoomReset,
+    // сайдбар (контекст MushafSidebar)
+    DrawerUp, DrawerDown, DrawerEnter, DrawerTab1, DrawerTab2, DrawerTab3, DrawerTab4,
+    DrawerTabLeft, DrawerTabRight, DrawerUndoRemove,
+    // палитра (контекст MushafPalette)
+    PaletteUp, PaletteDown, PaletteEnter,
 ]);
 
 fn main() {
@@ -29,22 +41,21 @@ fn main() {
             load_fonts(cx);
             bind_keys(cx);
 
-            // Тёмная тема — основная; палитра берётся из DMS Shell, если есть.
+            // тёмная тема — основная (ТЗ §2); DMS пишет значения в слоты
             let ui = quran_core::load_ui();
-            let dms = quran_core::system_palettes();
-            apply_theme(cx, dms.as_ref(), ui.dark);
-            watch_dms(cx, dms.map(|d| d.mode_dark).unwrap_or(ui.dark));
+            theme::init(cx, ui.dark);
+            watch_dms(cx);
 
             open_window(window_options(), cx, |window, cx| {
                 window.activate_window();
-                cx.new(|cx| app_view::Mushaf::new(ui, window, cx))
+                cx.new(|cx| Mushaf::new(ui, window, cx))
             })
             .expect("не удалось открыть окно");
         });
 }
 
 fn window_options() -> WindowOptions {
-    let mut titlebar = TitleBar::title_bar_options();
+    let mut titlebar = TitlebarOptions::default();
     titlebar.title = Some("Mushaf".into());
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds {
@@ -58,7 +69,7 @@ fn window_options() -> WindowOptions {
     }
 }
 
-/// Inter — основной, Amiri Quran — арабский текст.
+/// Inter — основной, Amiri Quran — арабский; моно берём системный JetBrains Mono.
 fn load_fonts(cx: &mut App) {
     let dir = quran_server::root().join("data/fonts");
     let mut fonts = Vec::new();
@@ -73,109 +84,67 @@ fn load_fonts(cx: &mut App) {
         }
     }
     let _ = cx.text_system().add_fonts(fonts);
-    Theme::update(cx, |t| t.font_family = "Inter".into());
 }
 
+/// Хоткеи по физическим клавишам (ТЗ §10): gpui нормализует клавишу к
+/// ASCII-эквиваленту — работает на любой раскладке.
 fn bind_keys(cx: &mut App) {
     use gpui_kit::KeyBinding;
+    let sidebar = Some("MushafSidebar");
+    let palette = Some("MushafPalette");
     cx.bind_keys(vec![
-        // арабская книга: дальше — влево
+        // книга читается справа налево: ← дальше
         KeyBinding::new("left", NextPage, None),
+        KeyBinding::new("pagedown", NextPage, None),
+        KeyBinding::new("space", NextPage, None),
         KeyBinding::new("right", PrevPage, None),
         KeyBinding::new("pageup", PrevPage, None),
-        KeyBinding::new("pagedown", NextPage, None),
+        KeyBinding::new("shift-space", PrevPage, None),
+        KeyBinding::new("home", FirstPage, None),
+        KeyBinding::new("end", LastPage, None),
         KeyBinding::new("up", PrevAyah, None),
         KeyBinding::new("down", NextAyah, None),
-        KeyBinding::new("ctrl-b", ToggleDrawer, None),
-        KeyBinding::new("ctrl-k", OpenPalette, None),
+        // одиночные клавиши (отключены при вводе — гвард в обработчиках)
+        KeyBinding::new("[", ToggleSidebar, None),
+        KeyBinding::new("t", ToggleTheme, None),
+        KeyBinding::new("f", ToggleFavorite, None),
+        KeyBinding::new("c", CopyAyah, None),
+        KeyBinding::new("ctrl-c", CopyAyah, None),
+        // всегда работают
         KeyBinding::new("escape", Escape, None),
+        KeyBinding::new("ctrl-k", OpenPalette, None),
+        // зум
         KeyBinding::new("ctrl-=", ZoomIn, None),
         KeyBinding::new("ctrl--", ZoomOut, None),
         KeyBinding::new("ctrl-0", ZoomReset, None),
+        // сайдбар: ↑↓ Enter 1–4 ←→ и Ctrl+Z (контекст панели)
+        KeyBinding::new("up", DrawerUp, sidebar),
+        KeyBinding::new("down", DrawerDown, sidebar),
+        KeyBinding::new("enter", DrawerEnter, sidebar),
+        KeyBinding::new("1", DrawerTab1, sidebar),
+        KeyBinding::new("2", DrawerTab2, sidebar),
+        KeyBinding::new("3", DrawerTab3, sidebar),
+        KeyBinding::new("4", DrawerTab4, sidebar),
+        KeyBinding::new("left", DrawerTabLeft, sidebar),
+        KeyBinding::new("right", DrawerTabRight, sidebar),
+        KeyBinding::new("ctrl-z", DrawerUndoRemove, sidebar),
+        // палитра: ↑↓ Enter (контекст палитры)
+        KeyBinding::new("up", PaletteUp, palette),
+        KeyBinding::new("down", PaletteDown, palette),
+        KeyBinding::new("enter", PaletteEnter, palette),
     ]);
 }
 
-/// Применить палитру DMS (или тему по умолчанию) и включить режим.
-pub fn apply_theme(cx: &mut App, dms: Option<&quran_core::SysPalettes>, dark_pref: bool) {
-    if let Some(dms) = dms {
-        let dark = dms.mode_dark;
-        let pal = if dark { &dms.dark } else { &dms.light };
-        let mut cfg = dms_config(pal, dark);
-        cfg.font_family = Some("Inter".into());
-        Theme::update(cx, |t| t.apply_config(&Rc::new(cfg)));
-    } else {
-        Theme::change(
-            if dark_pref {
-                ThemeMode::Dark
-            } else {
-                ThemeMode::Light
-            },
-            None,
-            cx,
-        );
-    }
-}
-
-/// Переключить светлый/тёмный вручную (тумблер в сайдбаре).
-pub fn toggle_theme(cx: &mut App) -> bool {
-    let dark = !cx.theme().mode.is_dark();
-    if let Some(dms) = quran_core::system_palettes() {
-        let pal = if dark { &dms.dark } else { &dms.light };
-        let mut cfg = dms_config(pal, dark);
-        cfg.font_family = Some("Inter".into());
-        Theme::update(cx, |t| t.apply_config(&Rc::new(cfg)));
-    } else {
-        Theme::change(
-            if dark {
-                ThemeMode::Dark
-            } else {
-                ThemeMode::Light
-            },
-            None,
-            cx,
-        );
-    }
+/// Смена темы из сайдбара/шапки.
+pub fn toggle_theme_now(cx: &mut App) -> bool {
+    let dark = !theme::Tokens::global(cx).dark;
+    theme::set_dark(cx, dark);
     dark
 }
 
-fn dms_config(pal: &quran_core::Palette, dark: bool) -> ThemeConfig {
-    let hex = |c: (u8, u8, u8)| format!("#{:02X}{:02X}{:02X}", c.0, c.1, c.2).into();
-    let mut colors = ThemeConfigColors::default();
-    colors.background = Some(hex(pal.bg));
-    colors.foreground = Some(hex(pal.tx));
-    colors.border = Some(hex(pal.bd));
-    colors.accent = Some(hex(pal.acc));
-    colors.accent_foreground = Some(hex(pal.acc_fg));
-    colors.muted_foreground = Some(hex(pal.mu));
-    // фон наведения строк — тихий, от сурфаса
-    let (hover_bg, hover_fg, sel) = if dark {
-        (hex(pal.surf2), hex(pal.tx), hex(pal.acc))
-    } else {
-        (hex(pal.surf), hex(pal.tx), hex(pal.surf2))
-    };
-    colors.muted = Some(hover_bg.clone());
-    colors.secondary = Some(hover_bg);
-    colors.secondary_foreground = Some(hover_fg);
-    colors.selection = Some(sel);
-    colors.title_bar = Some(hex(pal.bg));
-    colors.title_bar_border = Some(hex(pal.bd));
-    colors.sidebar = Some(hex(pal.bg));
-    colors.sidebar_foreground = Some(hex(pal.tx));
-    colors.sidebar_border = Some(hex(pal.bd));
-    colors.sidebar_accent = Some(hex(pal.acc));
-    colors.popover = Some(hex(pal.surf));
-    colors.popover_foreground = Some(hex(pal.tx));
-
-    let mut cfg = ThemeConfig::default();
-    cfg.name = "DMS Shell".into();
-    cfg.mode = if dark { ThemeMode::Dark } else { ThemeMode::Light };
-    cfg.colors = colors;
-    cfg
-}
-
 /// Следим за палитрой DMS: watcher-поток пишет в канал, задача на главном
-/// потоке применяет тему сразу, без опроса и перезапуска.
-fn watch_dms(cx: &mut App, _dark: bool) {
+/// потоке перезаливает слоты токенов сразу, без опроса и перезапуска.
+fn watch_dms(cx: &mut App) {
     let (tx, rx) = async_channel::unbounded::<()>();
     std::thread::Builder::new()
         .name("dms-watch".into())
@@ -199,11 +168,14 @@ fn watch_dms(cx: &mut App, _dark: bool) {
     cx.spawn(async move |cx| {
         while rx.recv().await.is_ok() {
             let _ = cx.update(|cx: &mut App| {
-                if let Some(dms) = quran_core::system_palettes() {
-                    apply_theme(cx, Some(&dms), dms.mode_dark);
-                }
+                theme::refresh_from_dms(cx);
             });
         }
     })
     .detach();
+}
+
+/// Слои: удобные константы для остальных модулей.
+pub fn layer_sidebar() -> Layer {
+    Layer::Sidebar
 }
