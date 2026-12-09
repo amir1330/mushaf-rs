@@ -708,6 +708,13 @@ impl Mushaf {
         palette::confirm(self, window, cx);
     }
 
+    /// Пейджер по движению мыши, без лишних таймеров (ТЗ §3).
+    pub fn show_pager_if_expired(&mut self, cx: &mut Context<Self>) {
+        if self.pager_until < Instant::now() {
+            self.show_pager(cx);
+        }
+    }
+
     pub fn show_pager(&mut self, cx: &mut Context<Self>) {
         self.pager_until = Instant::now() + Duration::from_millis(2200);
         cx.notify();
@@ -1012,8 +1019,13 @@ impl Mushaf {
             .child(elem.ml(px(pad_l)).mt(px(pad_t)));
         let host = host
             .on_mouse_move(cx.listener(|m, _: &MouseMoveEvent, _window, cx| {
-                if m.pager_until < Instant::now() {
-                    m.show_pager(cx);
+                // сюда событие доходит, только если ни одна зона аята
+                // не перехватила его — курсор вне аятов
+                if m.hover.take().is_some() {
+                    m.show_pager_if_expired(cx);
+                    cx.notify();
+                } else {
+                    m.show_pager_if_expired(cx);
                 }
             }))
             .on_mouse_down(
@@ -1381,14 +1393,15 @@ impl Mushaf {
         };
         page = page.child(content);
 
-        // единый слой хит-зон аятов: прозрачные зоны, заливка только
-        // для hover (0.14) и fallback-выбора до готовности запечки (ТЗ §9)
+        // единый слой хит-зон аятов: hover через mouse_move с
+        // stop_propagation — без enter/leave, поэтому не мигает при
+        // переходе между строками одного аята (ТЗ §9)
         if let Some(pd) = pd {
             let hover = self.hover;
             let sel = self.sel;
             let sel_here = self.sel.filter(|_| self.sel_page() == Some(p));
             let mut kids: Vec<AnyElement> = Vec::with_capacity(pd.segments.len());
-            for seg in &pd.segments {
+            for (ix, seg) in pd.segments.iter().enumerate() {
                 let k = (seg.surah, seg.ayah);
                 let is_sel = sel == Some(k) && sel_here == Some(k);
                 let is_hover = hover == Some(k) && !is_sel;
@@ -1397,15 +1410,18 @@ impl Mushaf {
                 let x1 = pw * seg.x1 as f32;
                 let y1 = ph * seg.y1 as f32;
                 let r = gpui_kit::div()
-                    .id(("ayah", (k.0 as usize * 3000 + k.1 as usize)))
+                    // уникальный id на каждый сегмент: у многострочного
+                    // аята их несколько, дубли запрещены
+                    .id(("ayah", ix))
                     .absolute()
                     .left(x0)
                     .top(y0)
                     .w((x1 - x0).max(px(2.)))
                     .h((y1 - y0).max(px(2.)))
                     .rounded(px(6.))
+                    .cursor_pointer()
                     // выбранное запечено в текстуру; оверлей — только fallback
-                    .when(is_sel && baked.is_none(), |el| el.bg(t.hl_select.opacity(0.35)))
+                    .when(is_sel && baked.is_none(), |el| el.bg(t.hl_select))
                     .when(is_hover, |el| el.bg(t.hl_hover))
                     .on_mouse_down(
                         MouseButton::Left,
@@ -1414,10 +1430,11 @@ impl Mushaf {
                             m.select_ayah(k, window, cx);
                         }),
                     )
-                    .on_hover(cx.listener(move |m, hovered: &bool, _, cx| {
-                        let h = if *hovered { Some(k) } else { None };
-                        if m.hover != h {
-                            m.hover = h;
+                    .on_mouse_move(cx.listener(move |m, _: &MouseMoveEvent, _window, cx| {
+                        cx.stop_propagation();
+                        if m.hover != Some(k) {
+                            m.hover = Some(k);
+                            m.show_pager_if_expired(cx);
                             cx.notify();
                         }
                     }));
@@ -1499,6 +1516,12 @@ impl Render for Mushaf {
             .on_action(cx.listener(Self::on_palette_up))
             .on_action(cx.listener(Self::on_palette_down))
             .on_action(cx.listener(Self::on_palette_enter))
+            .on_mouse_move(cx.listener(|m, _: &MouseMoveEvent, _window, cx| {
+                // зоны аятов глушат событие; сюда доходим вне страницы
+                if m.hover.take().is_some() {
+                    cx.notify();
+                }
+            }))
             // иммерсивный режим: шапка не рисуется (ТЗ §5.6)
             // порядок важен: шапка сверху, область чтения под ней
             .map(|el| {
