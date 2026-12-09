@@ -7140,6 +7140,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quran-core"
+version = "0.1.0"
+dependencies = [
+ "quran-model",
+ "quran-server",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quran-model"
 version = "0.1.0"
 dependencies = [
