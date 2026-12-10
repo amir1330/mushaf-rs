@@ -91,7 +91,14 @@ pub fn save_ui(state: &UIState) {
 }
 
 /// Самый свежий файл палитры DMS Shell (state/cache/wal).
+/// QURAN_DMS_COLORS — переопределение для тестов и отладки.
 fn palette_file() -> Option<PathBuf> {
+    if let Ok(p) = std::env::var("QURAN_DMS_COLORS") {
+        let p = PathBuf::from(p);
+        if p.exists() {
+            return Some(p);
+        }
+    }
     let home = std::env::var("HOME").ok()?;
     let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
     for sub in [".local/state/dms", ".cache/dms", ".cache/wal"] {

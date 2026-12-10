@@ -190,7 +190,8 @@ pub fn init(cx: &mut App, dark: bool) {
     sync_kit_theme(cx);
 }
 
-/// Смена темы: мгновенная логика, кросс-фейд рисует отрисовка.
+/// Смена темы: токены обновляются мгновенно, окна перерисовываются
+/// сразу же (Theme::edit у gpui-kit делает то же самое — refresh_windows).
 pub fn set_dark(cx: &mut App, dark: bool) {
     {
         let t = Tokens::global_mut(cx);
@@ -202,6 +203,8 @@ pub fn set_dark(cx: &mut App, dark: bool) {
         }
     }
     sync_kit_theme(cx);
+    // БЕЗ ЭТОГО глобалы меняются, а окна остаются в старой теме
+    cx.refresh_windows();
 }
 
 /// Тема поменялась снаружи (DMS): обновить слоты и режим.

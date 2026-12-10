@@ -146,28 +146,47 @@ pub fn toggle_theme_now(cx: &mut App) -> bool {
 /// потоке перезаливает слоты токенов сразу, без опроса и перезапуска.
 fn watch_dms(cx: &mut App) {
     let (tx, rx) = async_channel::unbounded::<()>();
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("dms-watch".into())
         .spawn(move || {
             use notify::Watcher;
             let home = std::env::var("HOME").unwrap_or_default();
-            let Ok(mut w) =
-                notify::recommended_watcher(move |_e: notify::Result<notify::Event>| {
+            let mut w = match notify::recommended_watcher(
+                move |_e: notify::Result<notify::Event>| {
                     let _ = tx.try_send(());
-                })
-            else {
-                return;
+                },
+            ) {
+                Ok(w) => w,
+                Err(e) => {
+                    eprintln!("[dms-watch] recommended_watcher ОШИБКА: {e}");
+                    return;
+                }
             };
+            let mut watched = 0;
             for sub in [".local/state/dms", ".cache/dms", ".cache/wal"] {
                 let dir = PathBuf::from(&home).join(sub);
-                let _ = w.watch(&dir, notify::RecursiveMode::NonRecursive);
+                if w.watch(&dir, notify::RecursiveMode::NonRecursive).is_ok() {
+                    watched += 1;
+                }
             }
+            // тестовое переопределение QURAN_DMS_COLORS — следить и за ним
+            if let Ok(p) = std::env::var("QURAN_DMS_COLORS") {
+                if let Some(dir) = PathBuf::from(p).parent() {
+                    let _ = w.watch(dir, notify::RecursiveMode::NonRecursive);
+                }
+            }
+            eprintln!("[dms-watch] поток запущен, каталогов: {watched}");
             std::thread::park();
-        })
-        .ok();
+        });
+    if let Err(e) = spawned {
+        eprintln!("[dms-watch] поток не создан: {e}");
+    }
     cx.spawn(async move |cx| {
         while rx.recv().await.is_ok() {
             let _ = cx.update(|cx: &mut App| {
+                if std::env::var("QURAN_TRACE").is_ok() {
+                    eprintln!("[dms-watch] событие: перечитываю палитру DMS");
+                }
                 theme::refresh_from_dms(cx);
             });
         }
