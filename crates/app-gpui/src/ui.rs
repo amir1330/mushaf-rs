@@ -60,13 +60,9 @@ pub fn win_btn(
         .child(Icon::new(icon).size_3p5().text_color(text2))
 }
 
-/// Кнопки окна: minimize / maximize / close (ТЗ §3).
+/// Кнопки окна: только закрытие (минимум хрома — Linear).
 pub fn window_controls<M: 'static>(cx: &mut Context<M>) -> impl IntoElement {
-    h_flex()
-        .gap(S2)
-        .child(win_btn("win-min", IconName::Minimize, cx))
-        .child(win_btn("win-max", IconName::Maximize, cx))
-        .child(win_btn("win-close", IconName::Close, cx))
+    h_flex().gap(S2).child(win_btn("win-close", IconName::Close, cx))
 }
 
 /// Ghost-кнопка действия с подписью и плашкой клавиши (ТЗ §8).
