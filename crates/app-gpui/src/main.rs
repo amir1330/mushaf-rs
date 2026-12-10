@@ -6,6 +6,7 @@ mod drawer;
 mod layers;
 mod pages;
 mod palette;
+mod portal;
 mod theme;
 mod ui;
 #[cfg(test)]
@@ -41,10 +42,12 @@ fn main() {
             load_fonts(cx);
             bind_keys(cx);
 
-            // тёмная тема — основная (ТЗ §2); DMS пишет значения в слоты
+            // тёмная тема — основная; режим из портала/DMS, цвета из DMS
             let ui = quran_core::load_ui();
+            let (tx, rx) = async_channel::unbounded::<()>();
+            portal::spawn(cx, tx.clone());
             theme::init(cx, ui.dark);
-            watch_dms(cx);
+            watch_dms(cx, rx, tx);
 
             open_window(window_options(), cx, |window, cx| {
                 window.activate_window();
@@ -144,8 +147,7 @@ pub fn toggle_theme_now(cx: &mut App) -> bool {
 
 /// Следим за палитрой DMS: watcher-поток пишет в канал, задача на главном
 /// потоке перезаливает слоты токенов сразу, без опроса и перезапуска.
-fn watch_dms(cx: &mut App) {
-    let (tx, rx) = async_channel::unbounded::<()>();
+fn watch_dms(cx: &mut App, rx: async_channel::Receiver<()>, tx: async_channel::Sender<()>) {
     let spawned = std::thread::Builder::new()
         .name("dms-watch".into())
         .spawn(move || {

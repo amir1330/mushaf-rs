@@ -19,7 +19,7 @@ use quran_server::Db;
 
 use crate::layers::{Layer, Layers};
 use crate::pages::{PageImg, Pages};
-use crate::theme::{self, Tokens, R_POP, S1, S2, S3, S4, S6};
+use crate::theme::{self, Tokens, R_POP, S1, S2, S3, S4, S5, S6};
 use crate::{
     drawer, palette, Escape, FirstPage, LastPage, NextAyah, NextPage, OpenPalette, PrevAyah,
     PrevPage, ToggleFavorite, ToggleSidebar, ToggleTheme, CopyAyah, ZoomIn, ZoomOut, ZoomReset,
@@ -1054,11 +1054,9 @@ impl Mushaf {
         let t = Tokens::global(cx).clone();
         let lay = self.layout(window, cx);
 
-        // одинаковый размер: ~65% от страницы, с разумными пределами
-        let block_w = f32::from(lay.pw) * if lay.spread { 2. } else { 1. };
-        let block_h = f32::from(lay.ph);
-        let w = (block_w * 0.65).clamp(380., 720.);
-        let h = (block_h * 0.65).clamp(280., 560.);
+        // всегда примерно один размер: от окна, а не от страницы/зума
+        let w = (f32::from(lay.avail.width) * 0.62).clamp(480., 720.);
+        let h = (f32::from(lay.avail.height) * 0.62).clamp(360., 620.);
         let x = (f32::from(lay.avail.width) - w) / 2.;
         let y = (f32::from(lay.avail.height) - h) / 2.;
 
@@ -1072,8 +1070,8 @@ impl Mushaf {
         let head = h_flex()
             .items_center()
             .justify_between()
-            .px(S3)
-            .py(S2)
+            .px(S4)
+            .py(S3)
             .border_b_1()
             .border_color(t.border)
             .child(
@@ -1132,19 +1130,22 @@ impl Mushaf {
             .flex_1()
             .overflow_y_scroll()
             .track_scroll(&self.pop_scroll)
-            .px(S4)
-            .py(S3)
-            .gap(S3)
+            .px(S5)
+            .py(S4)
+            .gap(S4)
             .child(
-                // арабский текст аята: RTL, крупно
+                // арабский текст аята: RTL, крупно, с переносом и полями
                 gpui_kit::div()
+                    .w_full()
                     .flex()
                     .justify_end()
-                    .text_size(rems(1.5))
-                    .line_height(rems(1.8))
                     .child(
                         gpui_kit::component::label::Label::new(pop.arabic.clone())
-                            .font_family("Amiri Quran"),
+                            .font_family("Amiri Quran")
+                            .text_size(px(22.))
+                            // у Amiri высокие огласовки: запас по высоте строки
+                            .line_height(rems(2.2))
+                            .text_align(gpui_kit::TextAlign::Right),
                     ),
             )
             .child(

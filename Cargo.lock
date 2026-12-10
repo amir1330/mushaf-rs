@@ -7489,6 +7489,7 @@ dependencies = [
  "quran-model",
  "quran-server",
  "smallvec",
+ "zbus 5.19.0",
 ]
 
 [[package]]

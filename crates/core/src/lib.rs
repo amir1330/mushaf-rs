@@ -90,32 +90,76 @@ pub fn save_ui(state: &UIState) {
     }
 }
 
-/// Самый свежий файл палитры DMS Shell (state/cache/wal).
+/// Все файлы палитры DMS Shell (state/cache/wal), свежие первыми.
 /// QURAN_DMS_COLORS — переопределение для тестов и отладки.
-fn palette_file() -> Option<PathBuf> {
+fn palette_files() -> Vec<PathBuf> {
+    let mut out: Vec<(std::time::SystemTime, PathBuf)> = Vec::new();
     if let Ok(p) = std::env::var("QURAN_DMS_COLORS") {
         let p = PathBuf::from(p);
         if p.exists() {
+            out.push((std::time::SystemTime::UNIX_EPOCH, p));
+        }
+    }
+    if let Ok(home) = std::env::var("HOME") {
+        for sub in [".local/state/dms", ".cache/dms", ".cache/wal"] {
+            for name in ["dms-colors.json", "colors.json"] {
+                let p = PathBuf::from(&home).join(sub).join(name);
+                if let Ok(m) = std::fs::metadata(&p).and_then(|m| m.modified()) {
+                    out.push((m, p));
+                }
+            }
+        }
+    }
+    // свежие первыми; env-переопределение всегда первым
+    out.sort_by(|a, b| b.0.cmp(&a.0));
+    out.into_iter().map(|(_, p)| p).collect()
+}
+
+/// Палитра текущего режима: первый файл, который удалось разобрать.
+pub fn system_palette() -> Option<Palette> {
+    for path in palette_files() {
+        if let Some(p) = parse_single(&path) {
             return Some(p);
         }
     }
-    let home = std::env::var("HOME").ok()?;
-    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
-    for sub in [".local/state/dms", ".cache/dms", ".cache/wal"] {
-        let p = PathBuf::from(&home).join(sub).join("dms-colors.json");
-        if let Ok(m) = std::fs::metadata(&p).and_then(|m| m.modified()) {
-            if best.as_ref().map(|(t, _)| m > *t).unwrap_or(true) {
-                best = Some((m, p));
-            }
-        }
-        let p = PathBuf::from(&home).join(sub).join("colors.json");
-        if let Ok(m) = std::fs::metadata(&p).and_then(|m| m.modified()) {
-            if best.as_ref().map(|(t, _)| m > *t).unwrap_or(true) {
-                best = Some((m, p));
-            }
+    None
+}
+
+fn parse_single(path: &PathBuf) -> Option<Palette> {
+    let txt = std::fs::read_to_string(path).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+    let mode = v.get("mode").and_then(|m| m.as_str()).unwrap_or("dark");
+    let c = v
+        .get("colors")
+        .and_then(|c| c.get(mode))
+        .or_else(|| v.get("colors"))
+        .unwrap_or(&v);
+    palette_from(c)
+}
+
+/// Тёмная и светлая палитры DMS и текущий режим: первый файл,
+/// в котором есть обе секции (например dms-colors.json, а не pywal).
+pub fn system_palettes() -> Option<SysPalettes> {
+    for path in palette_files() {
+        if let Some(sp) = parse_palettes(&path) {
+            return Some(sp);
         }
     }
-    best.map(|(_, p)| p)
+    None
+}
+
+fn parse_palettes(path: &PathBuf) -> Option<SysPalettes> {
+    let txt = std::fs::read_to_string(path).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+    let colors = v.get("colors")?;
+    let dark = palette_from(colors.get("dark")?)?;
+    let light = palette_from(colors.get("light").unwrap_or(colors.get("dark")?))?;
+    let mode_dark = v
+        .get("mode")
+        .and_then(|m| m.as_str())
+        .map(|m| m == "dark")
+        .unwrap_or(false);
+    Some(SysPalettes { dark, light, mode_dark })
 }
 
 fn hex(v: &serde_json::Value) -> Option<(u8, u8, u8)> {
@@ -137,37 +181,6 @@ fn pick(v: &serde_json::Value, keys: &[&str]) -> Option<(u8, u8, u8)> {
         }
     }
     None
-}
-
-pub fn system_palette() -> Option<Palette> {
-    let path = palette_file()?;
-    let txt = std::fs::read_to_string(path).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
-    let mode = v.get("mode").and_then(|m| m.as_str()).unwrap_or("dark");
-    let c = v
-        .get("colors")
-        .and_then(|c| c.get(mode))
-        .or_else(|| v.get("colors"))
-        .unwrap_or(&v);
-    let mut p = palette_from(c)?;
-    p.dark = p.bg.0 as u32 * 30 + p.bg.1 as u32 * 59 + p.bg.2 as u32 * 11 < 12800;
-    Some(p)
-}
-
-/// Тёмная и светлая палитры DMS одним чтением (для тем GPUI).
-pub fn system_palettes() -> Option<SysPalettes> {
-    let path = palette_file()?;
-    let txt = std::fs::read_to_string(path).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
-    let colors = v.get("colors")?;
-    let dark = palette_from(colors.get("dark")?)?;
-    let light = palette_from(colors.get("light").unwrap_or(colors.get("dark")?))?;
-    let mode_dark = v
-        .get("mode")
-        .and_then(|m| m.as_str())
-        .map(|m| m == "dark")
-        .unwrap_or(false);
-    Some(SysPalettes { dark, light, mode_dark })
 }
 
 fn palette_from(c: &serde_json::Value) -> Option<Palette> {

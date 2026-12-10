@@ -176,17 +176,27 @@ pub fn hsla_from_rgb(c: (u8, u8, u8)) -> Hsla {
     rgba(((c.0 as u32) << 24 | (c.1 as u32) << 16 | (c.2 as u32) << 8 | 0xFF) as u32).into()
 }
 
+/// Режим: портал (xdg color-scheme) главнее файлов DMS, затем файлы,
+/// затем сохранённое предпочтение.
+pub fn system_mode(cx: &App, fallback: bool) -> bool {
+    if let Some(dark) = crate::portal::PortalScheme::mode(cx) {
+        return dark;
+    }
+    quran_core::system_palettes()
+        .map(|d| d.mode_dark)
+        .unwrap_or(fallback)
+}
+
 /// Включить токены и синхронизировать тему gpui-kit, чтобы компоненты
 /// (кнопки, поля, скроллбары) совпадали с остальным UI.
 pub fn init(cx: &mut App, dark: bool) {
+    let dark = system_mode(cx, dark);
     let mut t = if dark { Tokens::dark() } else { Tokens::light() };
     if let Some(dms) = quran_core::system_palettes() {
-        let pal = if dms.mode_dark { &dms.dark } else { &dms.light };
+        let pal = if dark { &dms.dark } else { &dms.light };
         t.apply_dms(pal);
-        cx.set_global(t);
-    } else {
-        cx.set_global(t);
     }
+    cx.set_global(t);
     sync_kit_theme(cx);
 }
 
@@ -207,11 +217,10 @@ pub fn set_dark(cx: &mut App, dark: bool) {
     cx.refresh_windows();
 }
 
-/// Тема поменялась снаружи (DMS): обновить слоты и режим.
+/// Тема поменялась снаружи (DMS/портал): обновить слоты и режим.
 pub fn refresh_from_dms(cx: &mut App) {
-    let mode_dark = quran_core::system_palettes()
-        .map(|d| d.mode_dark)
-        .unwrap_or_else(|| Tokens::global(cx).dark);
+    let cur = Tokens::global(cx).dark;
+    let mode_dark = system_mode(cx, cur);
     set_dark(cx, mode_dark);
 }
 
