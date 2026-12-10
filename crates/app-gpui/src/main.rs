@@ -175,7 +175,9 @@ fn watch_dms(cx: &mut App) {
                     let _ = w.watch(dir, notify::RecursiveMode::NonRecursive);
                 }
             }
-            eprintln!("[dms-watch] поток запущен, каталогов: {watched}");
+            if std::env::var("QURAN_TRACE").is_ok() {
+                eprintln!("[dms-watch] поток запущен, каталогов: {watched}");
+            }
             std::thread::park();
         });
     if let Err(e) = spawned {
