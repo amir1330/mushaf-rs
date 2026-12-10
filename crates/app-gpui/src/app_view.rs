@@ -8,7 +8,6 @@ use gpui_kit::component::{h_flex, v_flex, WindowExt};
 use gpui_kit::AnimationExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::Focusable as _;
-use gpui_kit::base::ScrollbarHandle as _;
 use gpui_kit::{
     px, rems, AnyElement, ClickEvent, Context, Entity, FocusHandle, Hsla, MouseButton,
     MouseDownEvent, MouseMoveEvent, ObjectFit, Pixels, RenderImage, ScrollHandle, Size, Window,
@@ -65,11 +64,10 @@ pub struct Mushaf {
     pub filter: Entity<InputState>,
     // палитра
     pub palette: palette::State,
-    // скрол страниц при зуме (якорь поповера)
+    // скрол страниц при зуме
     pub pages_scroll: ScrollHandle,
     // поповер аята
     pub pop: Option<PopoverData>,
-    pub pop_from: Option<(Pixels, Pixels)>,
     pub pop_scroll: ScrollHandle,
     pub copied_until: Option<Instant>,
     // пейджер
@@ -139,7 +137,6 @@ impl Mushaf {
             palette: palette::State::new(palette_input),
             pages_scroll: ScrollHandle::default(),
             pop: None,
-            pop_from: None,
             pop_scroll: ScrollHandle::default(),
             copied_until: None,
             pager_until: Instant::now(),
@@ -290,7 +287,6 @@ impl Mushaf {
             return;
         }
         let data = self.db.ayah(k.0, k.1).ok().flatten();
-        self.pop_from = None; // позиция появится при первом кадре поповера
         self.sel = Some(k);
         self.layers.open(Layer::AyahPopover);
         // сайдбар и окно аята не открыты одновременно (ТЗ §5.5)
@@ -1041,6 +1037,8 @@ impl Mushaf {
     }
 
     /// Поповер аята, привязанный к строкам выбранного аята (ТЗ §8).
+    /// Модалка аята: всегда одинаковый размер (~65% страницы),
+    /// действия справа сверху, сура и аят слева, затем аят и смысл (ТЗ §8).
     fn render_popover(
         &mut self,
         window: &mut Window,
@@ -1056,145 +1054,99 @@ impl Mushaf {
         let t = Tokens::global(cx).clone();
         let lay = self.layout(window, cx);
 
-        // прямоугольники строк аята в координатах рабочей области
-        let sel_page = self.sel_page().unwrap_or(self.page);
-        let pd = self.page_data.get(&sel_page).cloned();
-        let Some(pd) = pd else { return area };
-        let shown_left = if lay.spread {
-            if self.page % 2 == 1 { self.page ^ 1 } else { self.page }
-        } else {
-            self.page
-        };
-        let page_x = if sel_page == shown_left && lay.spread {
-            0.
-        } else if lay.spread {
-            f32::from(lay.pw)
-        } else {
-            0.
-        };
-
-        // блок страниц на экране (со скролом при зуме) — начало координат аятов
-        let off = self.pages_scroll.offset();
+        // одинаковый размер: ~65% от страницы, с разумными пределами
         let block_w = f32::from(lay.pw) * if lay.spread { 2. } else { 1. };
-        let bx = (f32::from(lay.avail.width) - block_w) / 2. - f32::from(off.x);
-        let by = (f32::from(lay.avail.height) - f32::from(lay.ph)) / 2. - f32::from(off.y);
+        let block_h = f32::from(lay.ph);
+        let w = (block_w * 0.65).clamp(380., 720.);
+        let h = (block_h * 0.65).clamp(280., 560.);
+        let x = (f32::from(lay.avail.width) - w) / 2.;
+        let y = (f32::from(lay.avail.height) - h) / 2.;
 
-        let mut lines: Vec<(f32, f32, f32, f32)> = pd
-            .segments
-            .iter()
-            .filter(|s| (s.surah, s.ayah) == pop.key)
-            .map(|s| {
-                (
-                    bx + page_x + f32::from(lay.pw) * s.x0 as f32,
-                    by + f32::from(lay.ph) * s.y0 as f32,
-                    bx + page_x + f32::from(lay.pw) * s.x1 as f32,
-                    by + f32::from(lay.ph) * s.y1 as f32,
-                )
-            })
-            .collect();
-        if lines.is_empty() {
-            return area;
-        }
-        lines.sort_by_key(|l| (l.1 as u32, l.0 as u32));
-        let first = lines[0];
-        let last = *lines.last().unwrap();
-
-        // размеры поповера (ТЗ §8)
-        let pop_w = 420f32.min(f32::from(lay.avail.width) - 24.);
-        let pop_h_max = (f32::from(lay.avail.height) * 0.7).min(520.);
-        let gap = 8.;
-        let pad = 12.;
-        let center_x = ((first.0 + last.2) / 2. - pop_w / 2.)
-            .clamp(pad, f32::from(lay.avail.width) - pad - pop_w);
-
-        // под последней строкой, иначе над первой, иначе где больше места (ТЗ §8)
-        let below = last.3 + gap;
-        let above = first.1 - gap - pop_h_max;
-        let pop_y = if below + pop_h_max <= f32::from(lay.avail.height) - pad {
-            below
-        } else if above >= pad {
-            above
-        } else {
-            // нет места: сторона с большим запасом
-            let space_below = f32::from(lay.avail.height) - last.3;
-            let space_above = first.1;
-            if space_below >= space_above {
-                below
-            } else {
-                pad
-            }
-        };
-
-        // перемещение между аятами: 160ms от предыдущей позиции
-        let from = self.pop_from.unwrap_or((px(center_x), px(pop_y)));
-        self.pop_from = Some((px(center_x), px(pop_y)));
-        let anim_id: u64 = (pop.key.0 as u64) * 3000 + pop.key.1 as u64;
-
-        let body_max = pop_h_max - 56.; // шапка + низ
         let copied = self
             .copied_until
             .map(|u| Instant::now() < u)
             .unwrap_or(false);
         let marked = self.bookmarks.contains(&pop.key);
-        let this = cx.entity();
 
-        let footer = h_flex()
-            .gap(S2)
+        // шапка: слева «Сура · аят N», справа действия
+        let head = h_flex()
+            .items_center()
+            .justify_between()
             .px(S3)
             .py(S2)
-            .border_t_1()
+            .border_b_1()
             .border_color(t.border)
-            .child(crate::ui::action_btn(
-                "pop-fav",
-                if marked {
-                    gpui_kit::component::IconName::StarFill
-                } else {
-                    gpui_kit::component::IconName::Star
-                },
-                if marked { "В избранном" } else { "В избранное" },
-                Some("F"),
-                if marked { t.accent } else { t.text2 },
-                cx.listener(move |m, _: &MouseDownEvent, _window, cx| {
-                    m.toggle_bookmark(pop.key);
-                    cx.notify();
-                }),
-                cx,
-            ))
-            .child(crate::ui::action_btn(
-                "pop-copy",
-                if copied {
-                    gpui_kit::component::IconName::CircleCheck
-                } else {
-                    gpui_kit::component::IconName::Copy
-                },
-                if copied { "Скопировано" } else { "Копировать" },
-                Some("C"),
-                if copied { t.accent } else { t.text2 },
-                cx.listener(|m, _: &MouseDownEvent, window, cx| {
-                    m.copy_selected(window, cx);
-                }),
-                cx,
-            ))
-            .child(crate::ui::action_btn(
-                "pop-close",
-                gpui_kit::component::IconName::Close,
-                "Закрыть",
-                Some("Esc"),
-                t.text2,
-                cx.listener(|m, _: &MouseDownEvent, _window, cx| {
-                    m.close_popover(cx);
-                }),
-                cx,
-            ));
+            .child(
+                gpui_kit::component::label::Label::new(format!(
+                    "«{}» · аят {}",
+                    pop.surah_name, pop.key.1
+                ))
+                .text_size(px(12.))
+                .text_color(t.text2)
+                .font_family("JetBrains Mono"),
+            )
+            .child(
+                h_flex()
+                    .gap(S1)
+                    .child(crate::ui::icon_btn(
+                        "pop-fav",
+                        if marked {
+                            gpui_kit::component::IconName::StarFill
+                        } else {
+                            gpui_kit::component::IconName::Star
+                        },
+                        if marked { "В избранном · F" } else { "В избранное · F" },
+                        cx.listener(move |m, _: &ClickEvent, _window, cx| {
+                            m.toggle_bookmark(pop.key);
+                            cx.notify();
+                        }),
+                        cx,
+                    ))
+                    .child(crate::ui::icon_btn(
+                        "pop-copy",
+                        if copied {
+                            gpui_kit::component::IconName::CircleCheck
+                        } else {
+                            gpui_kit::component::IconName::Copy
+                        },
+                        if copied { "Скопировано" } else { "Копировать · C" },
+                        cx.listener(|m, _: &ClickEvent, window, cx| {
+                            m.copy_selected(window, cx);
+                        }),
+                        cx,
+                    ))
+                    .child(crate::ui::icon_btn(
+                        "pop-close",
+                        gpui_kit::component::IconName::Close,
+                        "Закрыть · Esc",
+                        cx.listener(|m, _: &ClickEvent, _window, cx| {
+                            m.close_popover(cx);
+                        }),
+                        cx,
+                    )),
+            );
 
+        // тело: арабский → смысловой перевод → тафсир, скролл при длинном
         let body = v_flex()
             .id("pop-body")
-            .max_h(px(body_max))
+            .flex_1()
             .overflow_y_scroll()
             .track_scroll(&self.pop_scroll)
-            .px(S3)
-            .py(S2)
+            .px(S4)
+            .py(S3)
             .gap(S3)
+            .child(
+                // арабский текст аята: RTL, крупно
+                gpui_kit::div()
+                    .flex()
+                    .justify_end()
+                    .text_size(rems(1.5))
+                    .line_height(rems(1.8))
+                    .child(
+                        gpui_kit::component::label::Label::new(pop.arabic.clone())
+                            .font_family("Amiri Quran"),
+                    ),
+            )
             .child(
                 v_flex()
                     .gap(S1)
@@ -1228,82 +1180,37 @@ impl Mushaf {
                 )
             });
 
-        // маска прокрутки внизу тела (ТЗ §8): видна, пока не доскроллено
-        let content_h = f32::from(self.pop_scroll.content_size().height);
-        let view_h = f32::from(self.pop_scroll.bounds().size.height);
-        let scrolled_to_end = f32::from(self.pop_scroll.offset().y) <= -(content_h - view_h).max(0.) + 1.;
-        let has_scroll = content_h > view_h + 1.;
-        let show_mask = has_scroll && !scrolled_to_end;
-        let _ = show_mask;
-
-        let popover = gpui_kit::div()
+        let modal = v_flex()
             .absolute()
             .id("ayah-pop")
             .key_context("MushafPopover")
-            .on_mouse_down(
-                MouseButton::Left,
-                |_: &MouseDownEvent, _: &mut Window, cx: &mut gpui_kit::App| {
-                    cx.stop_propagation();
-                },
-            )
-            .left(px(center_x))
-            .top(px(pop_y))
-            .w(px(pop_w))
-            .rounded(R_POP)
+            .left(px(x))
+            .top(px(y))
+            .w(px(w))
+            .h(px(h))
+            .rounded(theme::R_POP)
             .bg(t.elevated)
             .border_1()
             .border_color(t.border)
             .shadow(t.shadow_pop.clone())
             .overflow_hidden()
-            .child(
-                v_flex()
-                    .px(S3)
-                    .pt(S3)
-                    .pb(S2)
-                    .gap(S1)
-                    .child(
-                        // арабский текст аята: RTL, 24, line-height 1.8 (ТЗ §8)
-                        gpui_kit::div()
-                            .items_end()
-                            .flex()
-                            .justify_end()
-                            .text_size(rems(1.5))
-                            .line_height(rems(1.8))
-                            .child(
-                                gpui_kit::component::label::Label::new(pop.arabic.clone())
-                                    .font_family("Amiri Quran"),
-                            ),
-                    )
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .child(
-                                gpui_kit::component::label::Label::new(format!(
-                                    "{} · аят {}",
-                                    pop.surah_name, pop.key.1
-                                ))
-                                .text_size(px(12.))
-                                .text_color(t.text2),
-                            ),
-                    ),
+            .on_mouse_down(
+                MouseButton::Left,
+                |_: &MouseDownEvent, _: &mut Window, cx: &mut gpui_kit::App| {
+                    // клик внутри модалки не закрывает и не уходит на страницу
+                    cx.stop_propagation();
+                },
             )
+            .child(head)
             .child(body)
-            .child(footer)
             .with_animation(
-                ("pop-move", anim_id as usize),
+                ("modal-in", (pop.key.0 as usize * 3000 + pop.key.1 as usize)),
                 gpui_kit::Animation::new(theme::T_BASE)
                     .with_easing(gpui_kit::ease_out_quint()),
-                move |el, delta| {
-                    let x0 = f32::from(from.0);
-                    let y0 = f32::from(from.1);
-                    let x = x0 + (center_x - x0) * delta;
-                    let y = y0 + (pop_y - y0) * delta;
-                    el.left(px(x)).top(px(y)).opacity(delta.max(0.15))
-                },
+                |el, delta| el.opacity(delta.max(0.05)),
             );
 
-        let _ = this;
-        area.child(popover)
+        area.child(modal)
     }
 
     /// Одна страница: бумага + hover-оверлеи; выбранное — запечённой текстурой (ТЗ §9).
