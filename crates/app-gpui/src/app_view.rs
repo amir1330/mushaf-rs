@@ -6,7 +6,6 @@ use std::{collections::HashMap, rc::Rc, sync::Arc, time::Duration, time::Instant
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{h_flex, v_flex, WindowExt};
 use gpui_kit::AnimationExt as _;
-use gpui_kit::component::InteractiveElementExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::Focusable as _;
 use gpui_kit::base::ScrollbarHandle as _;
@@ -802,15 +801,15 @@ impl Mushaf {
     fn render_header(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = Tokens::global(cx);
         let (text, text2, chrome, border) = (t.text, t.text2, t.chrome, t.border);
-        let accent = t.accent;
         let sidebar_open = self.layers.contains(Layer::Sidebar);
-        let dark = t.dark;
 
         let name = self
             .active_surah()
             .map(|id| self.surah_name(id))
             .unwrap_or_else(|| "Коран".into());
 
+        // шапка-минимум: сайдбар, сура и номер страницы, закрытие.
+        // Поиск — Ctrl+K, тема — T или в футере сайдбара.
         gpui_kit::div()
             .id("header")
             .h(theme::HEADER_H)
@@ -823,7 +822,6 @@ impl Mushaf {
             .border_b_1()
             .border_color(border)
             .window_control_area(gpui_kit::WindowControlArea::Drag)
-            .on_double_click(cx.listener(|_, _, window, _| window.zoom_window()))
             .child(crate::ui::icon_btn(
                 "sidebar-btn",
                 if sidebar_open {
@@ -857,39 +855,8 @@ impl Mushaf {
                 h_flex()
                     .flex_1()
                     .justify_end()
-                    .gap(S2)
-                    .child(crate::ui::icon_btn(
-                        "palette-btn",
-                        gpui_kit::component::IconName::Search,
-                        "Поиск · Ctrl+K",
-                        cx.listener(|m, _: &ClickEvent, window, cx| {
-                            m.open_palette(window, cx);
-                        }),
-                        cx,
-                    ))
-                    .child(crate::ui::icon_btn(
-                        "theme-btn",
-                        if dark {
-                            gpui_kit::component::IconName::Moon
-                        } else {
-                            gpui_kit::component::IconName::Sun
-                        },
-                        "Тема · T",
-                        cx.listener(|m, _: &ClickEvent, _window, cx| {
-                            let dark = !Tokens::global(cx).dark;
-                            theme::set_dark(cx, dark);
-                            m.dms_dark = dark;
-                            m.save();
-                            cx.notify();
-                        }),
-                        cx,
-                    ))
                     .child(crate::ui::window_controls(cx)),
             )
-            .map(|el| {
-                let _ = accent;
-                el
-            })
     }
 
     fn render_reading(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
